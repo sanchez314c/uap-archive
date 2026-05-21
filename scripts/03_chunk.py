@@ -14,6 +14,7 @@ Requires: pip install pymupdf psycopg2-binary
 """
 
 import argparse
+import os
 import re
 import sys
 from datetime import datetime
@@ -121,13 +122,16 @@ def process_pdf(conn, asset_id, pdf_path):
 
     cur = conn.cursor()
     for i, ch in enumerate(all_chunks):
-        token_count = count_tokens_rough(ch["text"])
+        clean_text = ch["text"].replace("\x00", "")
+        if not clean_text.strip():
+            continue
+        token_count = count_tokens_rough(clean_text)
         cur.execute(
             """
             INSERT INTO chunk (asset_id, chunk_index, text, page_number, char_start, char_end, token_count)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (asset_id, i, ch["text"], ch["page"], ch["char_start"], ch["char_end"], token_count)
+            (asset_id, i, clean_text, ch["page"], ch["char_start"], ch["char_end"], token_count)
         )
     conn.commit()
     cur.close()

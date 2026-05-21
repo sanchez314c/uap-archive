@@ -27,7 +27,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger("09_embed")
 
 DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
-QDRANT_URL = os.environ.get("QDRANT_URL", "http://localhost:6333")
+QDRANT_URL = os.environ.get("QDRANT_URL", "http://localhost:41146")
 COLLECTION = "uap_chunks"
 EMBED_DIM = 768
 MODEL_NAME = "sentence-transformers/all-mpnet-base-v2"
@@ -146,9 +146,6 @@ def main():
     ap.add_argument("--batch-size", type=int, default=BATCH_SIZE, help="Embedding batch size")
     ap.add_argument("--limit", type=int, default=0, help="Max chunks to process (0=all)")
     args = ap.parse_args()
-
-    global BATCH_SIZE
-    BATCH_SIZE = args.batch_size
 
     # Load model
     from sentence_transformers import SentenceTransformer

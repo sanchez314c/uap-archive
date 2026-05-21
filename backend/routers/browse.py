@@ -31,7 +31,7 @@ async def browse_assets(
     date_to: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
     classification: Optional[str] = Query(None, description="Filter by classification"),
     q: Optional[str] = Query(None, description="Full-text search query"),
-    sort: str = Query("date", description="Sort field: date, title, source, size, created"),
+    sort: str = Query("size", description="Sort field: date, title, source, size, created"),
     order: str = Query("desc", description="Sort order: asc or desc"),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
@@ -76,6 +76,9 @@ async def browse_assets(
         conditions.append(f"tsv @@ plainto_tsquery('english', ${idx})")
         params.append(q)
         idx += 1
+
+    if not asset_type and not q:
+        conditions.append("asset_type IN ('pdf', 'video', 'image')")
 
     where = "WHERE " + " AND ".join(conditions) if conditions else ""
 
