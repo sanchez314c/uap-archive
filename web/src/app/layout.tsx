@@ -11,12 +11,34 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'The UAP Archive - Declassified UAP/UFO Document Portal',
-  description: 'The world\'s largest searchable collection of declassified UAP/UFO documents, videos, sightings, and intelligence program records.',
-  keywords: ['UAP', 'UFO', 'declassified', 'documents', 'FOIA', 'AARO', 'Blue Book', 'intelligence'],
+  description: 'The largest searchable collection of declassified UAP/UFO documents, congressional testimony, military reports, sighting databases, and video evidence. 5,000+ documents from 40+ government sources.',
+  keywords: ['UAP', 'UFO', 'declassified', 'documents', 'FOIA', 'AARO', 'Blue Book', 'intelligence', 'sightings', 'disclosure', 'Congress', 'Pentagon'],
+  metadataBase: new URL('https://uap.jasonpaulmichaels.co'),
   openGraph: {
     title: 'The UAP Archive',
-    description: 'The world\'s largest searchable collection of declassified UAP/UFO documents.',
+    description: 'The largest searchable collection of declassified UAP/UFO documents, sighting reports, and video evidence.',
     type: 'website',
+    siteName: 'The UAP Archive',
+    url: 'https://uap.jasonpaulmichaels.co',
+    images: [{
+      url: '/og-image.jpg',
+      width: 1200,
+      height: 675,
+      alt: 'The UAP Archive - Declassified Document Portal',
+    }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'The UAP Archive',
+    description: '5,000+ declassified UAP/UFO documents, 150K+ sighting reports, 65 videos. The largest open-source UAP research portal.',
+    images: ['/og-image.jpg'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  alternates: {
+    canonical: 'https://uap.jasonpaulmichaels.co',
   },
 };
 
@@ -25,8 +47,27 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'The UAP Archive',
+    url: 'https://uap.jasonpaulmichaels.co',
+    description: 'The largest searchable collection of declassified UAP/UFO documents, congressional testimony, military reports, sighting databases, and video evidence.',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: 'https://uap.jasonpaulmichaels.co/search?q={search_term_string}',
+      'query-input': 'required name=search_term_string',
+    },
+  };
+
   return (
     <html lang="en" className={`${inter.variable} h-full`}>
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </head>
       <body className="min-h-full antialiased">
         <ClientLayout>{children}</ClientLayout>
       </body>

@@ -45,3 +45,6 @@ archive/
 
 # NARA cache
 /nara-cache/
+
+# Generated content pipeline output
+content_output/
