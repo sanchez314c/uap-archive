@@ -79,10 +79,11 @@ def build_lookup(text):
     reader = csv.DictReader(io.StringIO(text), delimiter="\t")
     for row in reader:
         try:
-            state_fips = row.get("USPS", "").strip() or FIPS_TO_STATE.get(row.get("STATEFP", "").strip(), "")
-            name = row.get("NAME", "").strip()
-            lat = float(row.get("INTPTLAT", "0").strip())
-            lng = float(row.get("INTPTLONG", "0").strip())
+            row = {k.strip(): v.strip() if isinstance(v, str) else v for k, v in row.items()}
+            state_fips = row.get("USPS", "") or FIPS_TO_STATE.get(row.get("STATEFP", ""), "")
+            name = row.get("NAME", "")
+            lat = float(row.get("INTPTLAT", "0"))
+            lng = float(row.get("INTPTLONG", "0"))
             if not state_fips or not name or lat == 0:
                 continue
             key = (normalize_city(name), state_fips.upper())
