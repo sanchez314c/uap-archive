@@ -28,7 +28,7 @@ TOP_K = 8
 MIN_SCORE = 0.35
 
 
-async def _get_context_chunks(question: str) -> list[dict]:
+async def get_context_chunks(question: str) -> list[dict]:
     """Retrieve relevant document chunks via semantic search."""
     if not qdrant_available():
         return []
@@ -63,6 +63,7 @@ async def _get_context_chunks(question: str) -> list[dict]:
         cid = r.get("chunk_id")
         meta = chunk_meta.get(cid, {})
         enriched.append({
+            "asset_id": r.get("asset_id"),
             "title": meta.get("asset_title") or r.get("source_slug", "Unknown"),
             "source": r.get("source_slug", "Unknown"),
             "page": r.get("page_number"),
@@ -73,7 +74,7 @@ async def _get_context_chunks(question: str) -> list[dict]:
     return enriched
 
 
-def _build_rag_answer(question: str, chunks: list[dict]) -> str:
+def build_rag_answer(question: str, chunks: list[dict]) -> str:
     """Build a formatted answer from retrieved chunks without an LLM."""
     if not chunks:
         return (
@@ -116,7 +117,7 @@ async def stream_answer(question: str) -> AsyncIterator[str]:
     """Stream SSE events for a RAG answer."""
     yield _sse_event("status", "Searching archive...")
 
-    chunks = await _get_context_chunks(question)
+    chunks = await get_context_chunks(question)
 
     yield _sse_event("status", f"Found {len(chunks)} relevant sections")
 
@@ -124,7 +125,7 @@ async def stream_answer(question: str) -> AsyncIterator[str]:
         async for event in _stream_llm_answer(question, chunks):
             yield event
     else:
-        answer = _build_rag_answer(question, chunks)
+        answer = build_rag_answer(question, chunks)
         for paragraph in answer.split("\n\n"):
             yield _sse_event("token", paragraph + "\n\n")
 
@@ -143,7 +144,7 @@ async def _stream_llm_answer(question: str, chunks: list[dict]) -> AsyncIterator
     try:
         import httpx
     except ImportError:
-        yield _sse_event("token", _build_rag_answer(question, chunks))
+        yield _sse_event("token", build_rag_answer(question, chunks))
         return
 
     context = "\n\n---\n\n".join(
@@ -186,7 +187,7 @@ async def _stream_llm_answer(question: str, chunks: list[dict]) -> AsyncIterator
                             yield _sse_event("token", text)
     except Exception as exc:
         log.warning("LLM streaming failed, falling back to RAG: %s", exc)
-        yield _sse_event("token", _build_rag_answer(question, chunks))
+        yield _sse_event("token", build_rag_answer(question, chunks))
 
 
 def _sse_event(event_type: str, content: str, metadata: dict | None = None) -> str:
