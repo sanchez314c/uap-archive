@@ -1,0 +1,101 @@
+"""Document endpoints: metadata, PDF serving, thumbnails."""
+
+from __future__ import annotations
+
+import os
+import uuid
+
+from fastapi import APIRouter, HTTPException, Request
+
+from backend.db import get_pool
+from backend.models import AssetDetail, ChunkBrief, EntityBrief
+from backend.services.file_server import serve_file_with_range
+
+router = APIRouter(prefix="/api/docs", tags=["documents"])
+
+
+@router.get("/{doc_id}", response_model=AssetDetail, summary="Full document metadata")
+async def get_document(doc_id: uuid.UUID) -> AssetDetail:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow("SELECT * FROM asset WHERE id = $1", doc_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        chunk_rows = await conn.fetch(
+            "SELECT id, asset_id, chunk_index, text, page_number, token_count "
+            "FROM chunk WHERE asset_id = $1 ORDER BY chunk_index",
+            doc_id,
+        )
+        chunks = [ChunkBrief(**dict(r)) for r in chunk_rows]
+
+        entity_rows = await conn.fetch(
+            """
+            SELECT DISTINCT e.id, e.name, e.canonical_name, e.entity_type, e.description
+            FROM entity e
+            JOIN entity_mention em ON em.entity_id = e.id
+            WHERE em.asset_id = $1
+            """,
+            doc_id,
+        )
+        entities = [EntityBrief(**dict(r)) for r in entity_rows]
+
+    data = dict(row)
+    data["chunks"] = chunks
+    data["entities"] = entities
+    return AssetDetail(**data)
+
+
+@router.get("/{doc_id}/pdf", summary="Serve PDF with range request support")
+async def serve_pdf(doc_id: uuid.UUID, request: Request):
+    pool = get_pool()
+    row = await pool.fetchrow(
+        "SELECT original_path, canonical_path, title FROM asset WHERE id = $1 AND asset_type = 'pdf'",
+        doc_id,
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="PDF document not found")
+
+    file_path = row["canonical_path"] or row["original_path"]
+    if not file_path or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="PDF file not found on disk")
+
+    filename = (row["title"] or str(doc_id)) + ".pdf"
+    return await serve_file_with_range(
+        request, file_path, media_type="application/pdf", filename=filename, inline=True,
+    )
+
+
+@router.get("/{doc_id}/thumbnail", summary="Document thumbnail")
+async def get_thumbnail(doc_id: uuid.UUID, request: Request):
+    """Serve a pre-generated thumbnail or return 404 if none exists.
+
+    Thumbnail generation is a batch process; this endpoint only serves existing thumbs.
+    """
+    pool = get_pool()
+    row = await pool.fetchrow(
+        "SELECT original_path, canonical_path, metadata FROM asset WHERE id = $1",
+        doc_id,
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    # Check metadata for thumbnail path
+    meta = row["metadata"] or {}
+    thumb_path = meta.get("thumbnail_path")
+
+    if thumb_path and os.path.isfile(thumb_path):
+        return await serve_file_with_range(
+            request, thumb_path, media_type="image/png", inline=True,
+        )
+
+    # Fallback: check for thumbnail alongside the file
+    file_path = row["canonical_path"] or row["original_path"]
+    if file_path:
+        thumb_candidate = os.path.splitext(file_path)[0] + ".thumb.png"
+        if os.path.isfile(thumb_candidate):
+            return await serve_file_with_range(
+                request, thumb_candidate, media_type="image/png", inline=True,
+            )
+
+    raise HTTPException(status_code=404, detail="Thumbnail not available")
