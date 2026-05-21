@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Query
 
 from backend.db import get_pool
 from backend.models import SearchChunkResult, SearchResponse
-from backend.services.qdrant_client import search_vectors
+from backend.services.qdrant_client import search_text
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["search"])
 
@@ -75,22 +79,42 @@ async def search(
             ))
 
     if mode in ("semantic", "hybrid"):
-        # Qdrant semantic search (returns empty if Qdrant unavailable or no embeddings)
-        vector_results = await search_vectors("uap_chunks", [], limit=limit)
+        vector_results = await search_text("uap_chunks", q, limit=limit)
+        existing_ids = {r.chunk_id for r in results if r.chunk_id}
+        chunk_ids = [vr["chunk_id"] for vr in vector_results
+                     if vr.get("chunk_id") and vr["chunk_id"] not in existing_ids]
+
+        chunk_meta = {}
+        if chunk_ids:
+            try:
+                pool = get_pool()
+                rows = await pool.fetch(
+                    """
+                    SELECT c.id::text AS chunk_id, a.title AS asset_title,
+                           a.asset_type, c.text
+                    FROM chunk c JOIN asset a ON a.id = c.asset_id
+                    WHERE c.id = ANY($1::uuid[])
+                    """,
+                    [__import__("uuid").UUID(cid) for cid in chunk_ids],
+                )
+                chunk_meta = {r["chunk_id"]: dict(r) for r in rows}
+                log.info("Enriched %d/%d semantic chunks from DB", len(chunk_meta), len(chunk_ids))
+            except Exception as exc:
+                log.error("Semantic enrichment failed: %s", exc)
+
         for vr in vector_results:
-            # Dedupe against literal results by chunk_id
-            existing_ids = {r.chunk_id for r in results if r.chunk_id}
             cid = vr.get("chunk_id")
             if cid and cid in existing_ids:
                 continue
+            meta = chunk_meta.get(cid, {})
             results.append(SearchChunkResult(
-                chunk_id=vr.get("chunk_id"),
+                chunk_id=cid,
                 asset_id=vr.get("asset_id"),
-                asset_title=vr.get("asset_title"),
-                asset_type=vr.get("asset_type"),
+                asset_title=meta.get("asset_title"),
+                asset_type=meta.get("asset_type"),
                 source_slug=vr.get("source_slug"),
                 page_number=vr.get("page_number"),
-                text=vr.get("text", ""),
+                text=meta.get("text") or vr.get("text_snippet", ""),
                 score=float(vr.get("score", 0)),
             ))
 
