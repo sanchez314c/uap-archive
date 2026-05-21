@@ -198,7 +198,7 @@ function BrowseContent() {
                   Unable to load documents. The API server may not be running yet.
                 </p>
                 <p className="text-xs text-[var(--text-dim)] mt-2">
-                  Start the backend at {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}
+                  Start the backend at {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:47143/api'}
                 </p>
               </div>
             )}
