@@ -118,7 +118,16 @@ async def search(
                 score=float(vr.get("score", 0)),
             ))
 
-    # Sort by rank descending (literal), then score (semantic)
+    # Deduplicate by chunk_id (hash collisions in Qdrant can cause dupes)
+    seen_ids = set()
+    deduped = []
+    for r in results:
+        key = str(r.chunk_id) if r.chunk_id else id(r)
+        if key not in seen_ids:
+            seen_ids.add(key)
+            deduped.append(r)
+    results = deduped
+
     results.sort(key=lambda r: (r.rank, r.score), reverse=True)
 
     return SearchResponse(

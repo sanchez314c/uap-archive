@@ -15,6 +15,7 @@ Requires:
 """
 
 import argparse
+import hashlib
 import logging
 import os
 import time
@@ -114,8 +115,7 @@ def embed_and_upsert(chunks, model, qclient, dry_run):
     # Build points
     points = []
     for i, (chunk_id, asset_id, chunk_index, page_number, text, source_slug) in enumerate(chunks):
-        # Use a deterministic integer ID from chunk UUID hash
-        point_id = abs(hash(str(chunk_id))) % (2**63)
+        point_id = int(hashlib.sha256(str(chunk_id).encode()).hexdigest()[:15], 16)
         payload = {
             "chunk_id": str(chunk_id),
             "asset_id": str(asset_id),

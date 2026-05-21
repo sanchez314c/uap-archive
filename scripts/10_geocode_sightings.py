@@ -11,6 +11,7 @@ import io
 import os
 import re
 import urllib.request
+import zipfile
 from datetime import datetime
 
 import psycopg2
@@ -48,13 +49,21 @@ def download_gazetteer():
         with open(GAZETTEER_CACHE, "r", encoding="utf-8", errors="replace") as f:
             return f.read()
 
-    log("Downloading Census Gazetteer places file...")
+    log("Downloading Census Gazetteer places ZIP...")
     req = urllib.request.Request(GAZETTEER_URL, headers={"User-Agent": "UAP-Archive/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = resp.read().decode("utf-8", errors="replace")
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        zip_bytes = resp.read()
+    log(f"Downloaded ZIP ({len(zip_bytes)} bytes), extracting...")
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        txt_names = [n for n in zf.namelist() if n.endswith(".txt")]
+        if not txt_names:
+            raise RuntimeError(f"No .txt file found in ZIP, contents: {zf.namelist()}")
+        data = zf.read(txt_names[0]).decode("utf-8", errors="replace")
+
     with open(GAZETTEER_CACHE, "w") as f:
         f.write(data)
-    log(f"Downloaded and cached ({len(data)} bytes)")
+    log(f"Extracted and cached {txt_names[0]} ({len(data)} bytes)")
     return data
 
 
@@ -99,12 +108,11 @@ def main():
         FROM sighting
         WHERE city IS NOT NULL AND state IS NOT NULL
             AND city != '' AND state != ''
-            AND (latitude IS NULL OR longitude IS NULL)
         GROUP BY LOWER(city), UPPER(state)
         ORDER BY cnt DESC
     """)
     pairs = cur.fetchall()
-    log(f"Found {len(pairs)} unique city+state pairs to geocode")
+    log(f"Found {len(pairs)} unique city+state pairs to geocode (overwriting any centroid coords)")
 
     matched = 0
     updated = 0
@@ -120,7 +128,6 @@ def main():
             cur.execute("""
                 UPDATE sighting SET latitude = %s, longitude = %s
                 WHERE LOWER(city) = %s AND UPPER(state) = %s
-                    AND (latitude IS NULL OR longitude IS NULL)
             """, (lat, lng, city, state))
             updated += cur.rowcount
             matched += 1
