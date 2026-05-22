@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 
 interface StatCounterProps {
   value: number;
@@ -8,9 +9,10 @@ interface StatCounterProps {
   icon: React.ReactNode;
   suffix?: string;
   duration?: number;
+  href?: string;
 }
 
-export default function StatCounter({ value, label, icon, suffix = '', duration = 2000 }: StatCounterProps) {
+export default function StatCounter({ value, label, icon, suffix = '', duration = 2000, href }: StatCounterProps) {
   const [display, setDisplay] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const hasAnimated = useRef(false);
@@ -44,15 +46,21 @@ export default function StatCounter({ value, label, icon, suffix = '', duration 
 
   const formatted = display.toLocaleString();
 
-  return (
-    <div ref={ref} className="flex flex-col items-center gap-2 animate-count">
-      <div className="text-[var(--accent-teal)] mb-1">{icon}</div>
-      <div className="text-3xl font-bold text-[var(--text-heading)] tabular-nums">
+  const content = (
+    <div ref={ref} className={`flex flex-col items-center gap-2 animate-count ${href ? 'cursor-pointer group' : ''}`}>
+      <div className="text-[var(--accent-teal)] mb-1 group-hover:scale-110 transition-transform">{icon}</div>
+      <div className="text-3xl font-bold text-[var(--text-heading)] tabular-nums group-hover:text-[var(--accent-teal)] transition-colors">
         {formatted}{suffix}
       </div>
-      <div className="text-sm text-[var(--text-secondary)] uppercase tracking-wider">
+      <div className="text-sm text-[var(--text-secondary)] uppercase tracking-wider group-hover:text-[var(--text-primary)] transition-colors">
         {label}
       </div>
     </div>
   );
+
+  if (href) {
+    return <Link href={href}>{content}</Link>;
+  }
+
+  return content;
 }

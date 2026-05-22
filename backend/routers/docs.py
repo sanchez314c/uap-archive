@@ -98,4 +98,30 @@ async def get_thumbnail(doc_id: uuid.UUID, request: Request):
                 request, thumb_candidate, media_type="image/png", inline=True,
             )
 
+        # If the asset IS an image, serve it directly as its own thumbnail
+        ext = os.path.splitext(file_path)[1].lower()
+        image_types = {
+            ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".png": "image/png", ".gif": "image/gif",
+            ".webp": "image/webp", ".tif": "image/tiff", ".tiff": "image/tiff",
+        }
+        if ext in image_types and os.path.isfile(file_path):
+            return await serve_file_with_range(
+                request, file_path, media_type=image_types[ext], inline=True,
+            )
+
+        # On-demand PDF thumbnail generation
+        if ext == ".pdf" and os.path.isfile(file_path):
+            thumb_out = os.path.splitext(file_path)[0] + ".thumb.png"
+            try:
+                from pdf2image import convert_from_path
+                images = convert_from_path(file_path, first_page=1, last_page=1, size=(400, None))
+                if images:
+                    images[0].save(thumb_out, "PNG")
+                    return await serve_file_with_range(
+                        request, thumb_out, media_type="image/png", inline=True,
+                    )
+            except Exception:
+                pass
+
     raise HTTPException(status_code=404, detail="Thumbnail not available")

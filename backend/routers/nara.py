@@ -8,6 +8,7 @@ import time
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -43,6 +44,55 @@ def _cleanup_stale_cache() -> None:
     for f in _CACHE_DIR.iterdir():
         if f.is_file() and (now - f.stat().st_mtime) > ttl_seconds:
             f.unlink(missing_ok=True)
+
+
+@router.get("/images", response_model=NaraEntryListResponse, summary="Browse all NARA images")
+async def list_nara_images(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(60, ge=1, le=200),
+    series: Optional[str] = Query(None, description="Filter by NARA series"),
+) -> NaraEntryListResponse:
+    """Paginated browse of all image entries in NARA ZIP archives."""
+    pool = get_pool()
+    offset = (page - 1) * per_page
+
+    image_filter = "(entry_path ILIKE '%.jpg' OR entry_path ILIKE '%.jpeg' OR entry_path ILIKE '%.png' OR entry_path ILIKE '%.tif' OR entry_path ILIKE '%.tiff' OR entry_path ILIKE '%.gif')"
+
+    if series:
+        where = f"WHERE {image_filter} AND nara_series = $1"
+        params_count = [series, per_page, offset]
+        params_total = [series]
+        total_q = f"SELECT count(*) FROM nara_zip_entry WHERE {image_filter} AND nara_series = $1"
+        items_q = f"""
+            SELECT id, zip_path, entry_path, compressed_size, uncompressed_size,
+                   file_type, nara_series
+            FROM nara_zip_entry
+            {where}
+            ORDER BY entry_path
+            LIMIT $2 OFFSET $3
+        """
+    else:
+        where = f"WHERE {image_filter}"
+        params_count = [per_page, offset]
+        params_total = []
+        total_q = f"SELECT count(*) FROM nara_zip_entry {where}"
+        items_q = f"""
+            SELECT id, zip_path, entry_path, compressed_size, uncompressed_size,
+                   file_type, nara_series
+            FROM nara_zip_entry
+            {where}
+            ORDER BY entry_path
+            LIMIT $1 OFFSET $2
+        """
+
+    async with pool.acquire() as conn:
+        total = await conn.fetchval(total_q, *params_total)
+        rows = await conn.fetch(items_q, *params_count)
+
+    items = [NaraZipEntry(**dict(r)) for r in rows]
+    pages = math.ceil(total / per_page) if total else 0
+
+    return NaraEntryListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
 
 
 @router.get("/series", response_model=NaraSeriesListResponse, summary="List NARA series")

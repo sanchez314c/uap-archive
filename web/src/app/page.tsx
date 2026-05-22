@@ -18,40 +18,40 @@ interface SourceItem {
 
 const FEATURED_DOCS = [
   {
-    id: 'tic-tac-report',
-    title: 'USS Nimitz "Tic Tac" Encounter Report',
-    source: 'navy',
-    date: '2004-11-14',
+    id: '8856f0b4-d6fc-4b8e-9599-998b3b674d28',
+    title: 'Preliminary Assessment: UAP (Navy)',
+    source: 'NAVY',
+    date: '2021-06-25',
     type: 'document',
-    pages: 13,
-    description: 'Official Navy report on the 2004 USS Nimitz encounter with an unidentified aerial phenomenon off the coast of San Diego.',
+    pages: 9,
+    description: 'The DNI preliminary assessment on UAP submitted to Congress, covering 144 incidents reported by Navy personnel.',
   },
   {
-    id: 'aaro-2024-report',
+    id: '7c5603dc-3a81-402c-bdfe-3fa74914169f',
     title: 'AARO Historical Record Report Vol. 1',
-    source: 'aaro',
+    source: 'AARO',
     date: '2024-03-08',
     type: 'report',
     pages: 63,
     description: 'Full historical review of US government UAP investigations from 1945 to present.',
   },
   {
-    id: 'blue-book-unknowns',
-    title: 'Project Blue Book Unknowns Compilation',
-    source: 'usaf',
-    date: '1969-01-01',
+    id: '1151c06f-4f61-4c11-b72a-622575d1c71b',
+    title: '2023 Congressional UAP Hearing',
+    source: 'CONGRESS',
+    date: '2023-07-26',
     type: 'document',
-    pages: 94,
-    description: 'Complete list of 701 "unknown" cases from the USAF Project Blue Book investigation files.',
+    pages: 54,
+    description: 'House Oversight Committee hearing featuring testimony from David Grusch, Ryan Graves, and David Fravor.',
   },
   {
-    id: 'pursue-paper',
-    title: 'PURSUE Program Technical Assessment',
-    source: 'dod',
-    date: '2024-12-15',
+    id: '0d494f9b-7e39-40ff-93d9-7ed512dc768d',
+    title: 'FBI UFO Files Part 1',
+    source: 'FBI',
+    date: '1947-01-01',
     type: 'document',
-    pages: 28,
-    description: 'Declassified technical paper on the Pentagon PURSUE program for UAP detection and tracking.',
+    pages: 69,
+    description: 'The first volume of FBI files on unidentified flying objects, covering early Cold War era reports and investigations.',
   },
 ];
 
@@ -93,6 +93,14 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const ImageIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <polyline points="21 15 16 10 5 21" />
+  </svg>
+);
+
 export default function LandingPage() {
   const router = useRouter();
   const [searchValue, setSearchValue] = useState('');
@@ -128,12 +136,13 @@ export default function LandingPage() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 max-w-3xl mx-auto">
-            <StatCounter value={stats?.total_assets || 0} label="Documents" icon={<DocIcon />} />
-            <StatCounter value={stats?.total_videos || 0} label="Videos" icon={<VideoIcon />} />
-            <StatCounter value={stats?.total_sightings || 0} label="Sightings" icon={<EyeIcon />} />
-            <StatCounter value={stats?.total_sources || 0} label="Sources" icon={<FolderIcon />} />
-            <StatCounter value={78} label="Years" icon={<CalendarIcon />} suffix="+" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 max-w-4xl mx-auto">
+            <StatCounter value={stats?.total_assets || 0} label="Documents" icon={<DocIcon />} href="/browse" />
+            <StatCounter value={stats?.total_videos || 0} label="Videos" icon={<VideoIcon />} href="/videos" />
+            <StatCounter value={stats?.total_images || 0} label="Images" icon={<ImageIcon />} href="/images" />
+            <StatCounter value={stats?.total_sightings || 0} label="Sightings" icon={<EyeIcon />} href="/map" />
+            <StatCounter value={stats?.total_sources || 0} label="Sources" icon={<FolderIcon />} href="/sources" />
+            <StatCounter value={78} label="Years" icon={<CalendarIcon />} suffix="+" href="/timeline" />
           </div>
         </div>
       </section>

@@ -17,10 +17,10 @@ async def get_stats() -> StatsResponse:
         # Run all counts in a single query for efficiency
         row = await conn.fetchrow("""
             SELECT
-                (SELECT count(*) FROM asset) AS total_assets,
-                (SELECT count(*) FROM asset WHERE asset_type = 'pdf') AS total_pdfs,
+                (SELECT count(*) FROM asset) + (SELECT count(*) FROM nara_zip_entry) AS total_assets,
+                (SELECT count(*) FROM asset WHERE asset_type = 'pdf') + (SELECT count(*) FROM nara_zip_entry WHERE entry_path ILIKE '%.pdf') AS total_pdfs,
                 (SELECT count(*) FROM asset WHERE asset_type = 'video') AS total_videos,
-                (SELECT count(*) FROM asset WHERE asset_type = 'image') AS total_images,
+                (SELECT count(*) FROM asset WHERE asset_type = 'image') + (SELECT count(*) FROM nara_zip_entry WHERE entry_path ILIKE '%.jpg' OR entry_path ILIKE '%.png' OR entry_path ILIKE '%.tif%' OR entry_path ILIKE '%.gif') AS total_images,
                 (SELECT count(*) FROM sighting) AS total_sightings,
                 (SELECT count(*) FROM source) AS total_sources,
                 (SELECT count(*) FROM chunk) AS total_chunks,
