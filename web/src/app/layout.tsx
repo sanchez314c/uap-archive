@@ -11,7 +11,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'TUA - The UAP Archive',
-  description: 'The largest searchable collection of declassified UAP/UFO documents, congressional testimony, military reports, sighting databases, and video evidence. 5,000+ documents from 40+ government sources.',
+  description: 'The largest searchable collection of declassified UAP/UFO documents, congressional testimony, military reports, sighting databases, and video evidence. 150,000+ records from 40+ government sources.',
   keywords: ['UAP', 'UFO', 'declassified', 'documents', 'FOIA', 'AARO', 'Blue Book', 'intelligence', 'sightings', 'disclosure', 'Congress', 'Pentagon', 'TUA'],
   icons: {
     icon: '/icon.svg',
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://uap.jasonpaulmichaels.co'),
   openGraph: {
     title: 'The UAP Archive',
-    description: 'The largest searchable collection of declassified UAP/UFO documents, sighting reports, and video evidence.',
+    description: '150,000+ declassified UAP/UFO records from 40+ government agencies. Full-text search, AI analysis, 149K sightings map, and 65 declassified videos.',
     type: 'website',
     siteName: 'The UAP Archive',
     url: 'https://uap.jasonpaulmichaels.co',
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'The UAP Archive',
-    description: '5,000+ declassified UAP/UFO documents, 150K+ sighting reports, 65 videos. The largest open-source UAP research portal.',
+    description: '150,000+ declassified UAP/UFO records, 149K sighting reports, 65 videos, 83K images. The largest open-source UAP research portal.',
     images: ['/og-image.jpg'],
   },
   robots: {
