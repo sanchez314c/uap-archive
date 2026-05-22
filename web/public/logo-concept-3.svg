@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Concept 3: Minimal lettermark with scan line effect -->
+
+  <!-- Scan lines (horizontal) -->
+  <line x1="20" y1="35" x2="100" y2="35" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+  <line x1="20" y1="45" x2="100" y2="45" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+  <line x1="20" y1="55" x2="100" y2="55" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+  <line x1="20" y1="65" x2="100" y2="65" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+  <line x1="20" y1="75" x2="100" y2="75" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+  <line x1="20" y1="85" x2="100" y2="85" stroke="#14b8a6" stroke-width="0.5" opacity="0.1"/>
+
+  <!-- T - clean geometric -->
+  <rect x="18" y="40" width="28" height="4" fill="#14b8a6"/>
+  <rect x="30" y="40" width="4" height="36" fill="#14b8a6"/>
+
+  <!-- U - rounded bottom -->
+  <rect x="50" y="40" width="4" height="26" fill="#14b8a6"/>
+  <rect x="68" y="40" width="4" height="26" fill="#14b8a6"/>
+  <path d="M50 66 C50 76 54 80 61 80 C68 80 72 76 72 66" stroke="#14b8a6" stroke-width="4" fill="none"/>
+
+  <!-- A - sharp -->
+  <path d="M78 76 L88 40 L98 76" stroke="#14b8a6" stroke-width="4" fill="none" stroke-linejoin="miter"/>
+  <line x1="81.5" y1="64" x2="94.5" y2="64" stroke="#14b8a6" stroke-width="3.5"/>
+
+  <!-- Accent dot -->
+  <circle cx="60" cy="92" r="3" fill="#14b8a6"/>
+</svg>

@@ -117,9 +117,24 @@ export default function LandingPage() {
       {/* Hero */}
       <section className="ambient-gradient py-24 px-6 md:px-12">
         <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-[var(--text-heading)] mb-4 leading-tight">
-            The UAP Archive
-          </h1>
+          <div className="flex items-center justify-center gap-4 mb-4">
+            <svg width="48" height="48" viewBox="0 0 120 120" fill="none" className="hidden sm:block opacity-80">
+              <line x1="20" y1="35" x2="100" y2="35" stroke="#14b8a6" strokeWidth="0.5" opacity="0.15"/>
+              <line x1="20" y1="55" x2="100" y2="55" stroke="#14b8a6" strokeWidth="0.5" opacity="0.15"/>
+              <line x1="20" y1="75" x2="100" y2="75" stroke="#14b8a6" strokeWidth="0.5" opacity="0.15"/>
+              <rect x="18" y="40" width="28" height="4" fill="#14b8a6"/>
+              <rect x="30" y="40" width="4" height="36" fill="#14b8a6"/>
+              <rect x="50" y="40" width="4" height="26" fill="#14b8a6"/>
+              <rect x="68" y="40" width="4" height="26" fill="#14b8a6"/>
+              <path d="M50 66 C50 76 54 80 61 80 C68 80 72 76 72 66" stroke="#14b8a6" strokeWidth="4" fill="none"/>
+              <path d="M78 76 L88 40 L98 76" stroke="#14b8a6" strokeWidth="4" fill="none" strokeLinejoin="miter"/>
+              <line x1="81.5" y1="64" x2="94.5" y2="64" stroke="#14b8a6" strokeWidth="3.5"/>
+              <circle cx="60" cy="92" r="3" fill="#14b8a6"/>
+            </svg>
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-[var(--text-heading)] leading-tight">
+              The UAP Archive
+            </h1>
+          </div>
           <p className="text-lg md:text-xl text-[var(--text-secondary)] mb-10 max-w-2xl mx-auto">
             The world's largest searchable collection of declassified UAP/UFO documents, videos, and intelligence records.
           </p>
@@ -212,7 +227,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="text-center md:text-left">
             <div className="text-sm font-medium text-[var(--text-secondary)]">
-              The UAP Archive
+              TUA / The UAP Archive
             </div>
             <div className="text-xs text-[var(--text-dim)] mt-1">
               Open-source intelligence research. All documents are public domain or FOIA releases.
@@ -221,7 +236,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-4 text-xs text-[var(--text-dim)]">
             <a href="/about" className="hover:text-[var(--accent-teal)] transition-colors">About</a>
             <a href="/about#methodology" className="hover:text-[var(--accent-teal)] transition-colors">Methodology</a>
-            <a href="https://github.com" className="hover:text-[var(--accent-teal)] transition-colors" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/sanchez314c/uap-archive" className="hover:text-[var(--accent-teal)] transition-colors" target="_blank" rel="noopener noreferrer">GitHub</a>
           </div>
         </div>
       </footer>

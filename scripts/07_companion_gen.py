@@ -13,6 +13,7 @@ Requires: pip install openai psycopg2-binary fitz (pymupdf)
 """
 
 import argparse
+import re
 import json
 import os
 import sys
@@ -74,8 +75,8 @@ def extract_text_head(pdf_path, max_chars=2000):
         return None
 
 
-def call_llm(text):
-    """Send text to LLM and parse structured JSON response."""
+def call_llm(text, retries=3):
+    """Send text to LLM and parse structured JSON response with retry."""
     try:
         from openai import OpenAI
     except ImportError:
@@ -86,57 +87,105 @@ def call_llm(text):
 
     prompt = EXTRACTION_PROMPT.replace("{text}", text)
 
-    try:
-        response = client.chat.completions.create(
-            model=LLM_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.1,
-            max_tokens=1000,
-        )
-        raw = response.choices[0].message.content
-        content = (raw or "").strip()
+    for attempt in range(retries):
+        try:
+            response = client.chat.completions.create(
+                model=LLM_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.1,
+                max_tokens=1000,
+            )
+            raw = response.choices[0].message.content
+            content = (raw or "").strip()
 
-        # Strip markdown code fences if present
-        if content.startswith("```"):
-            lines = content.split("\n")
-            lines = [l for l in lines if not l.startswith("```")]
-            content = "\n".join(lines)
+            # Strip markdown code fences if present
+            if content.startswith("```"):
+                lines = content.split("\n")
+                lines = [l for l in lines if not l.startswith("```")]
+                content = "\n".join(lines)
 
-        return json.loads(content)
-    except json.JSONDecodeError as e:
-        log(f"  LLM response not valid JSON: {e}")
-        return None
-    except Exception as e:
-        log(f"  LLM call failed: {e}")
-        return None
+            return json.loads(content)
+        except json.JSONDecodeError as e:
+            log(f"  LLM response not valid JSON: {e}")
+            return None
+        except Exception as e:
+            if "429" in str(e) or "rate" in str(e).lower():
+                wait = (attempt + 1) * 5
+                log(f"  Rate limited, waiting {wait}s...")
+                time.sleep(wait)
+                continue
+            log(f"  LLM call failed: {e}")
+            return None
+    return None
 
 
 def update_asset(conn, asset_id, extracted):
-    """Update asset table with extracted metadata."""
+    """Update asset table with extracted metadata, including date if found."""
     title = extracted.get("title")
     summary = extracted.get("summary")
+
+    # Try to extract a date from dates_mentioned
+    date_est = None
+    date_prec = None
+    dates_mentioned = extracted.get("dates_mentioned", [])
+    if dates_mentioned:
+        for d in dates_mentioned:
+            if isinstance(d, str):
+                # Try YYYY-MM-DD
+                m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", d)
+                if m:
+                    try:
+                        from datetime import date as dt_date
+                        date_est = dt_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                        date_prec = "exact"
+                        break
+                    except ValueError:
+                        pass
+                # Try YYYY
+                m = re.match(r"^(\d{4})$", d)
+                if m:
+                    year = int(m.group(1))
+                    if 1940 <= year <= 2026:
+                        from datetime import date as dt_date
+                        date_est = dt_date(year, 1, 1)
+                        date_prec = "year"
 
     # Merge into metadata JSONB
     companion_data = {
         "entities": extracted.get("entities", {}),
         "topics": extracted.get("topics", []),
-        "dates_mentioned": extracted.get("dates_mentioned", []),
+        "dates_mentioned": dates_mentioned,
         "locations_mentioned": extracted.get("locations_mentioned", []),
         "companion_generated_at": datetime.now().isoformat(),
     }
 
     cur = conn.cursor()
-    cur.execute(
-        """
-        UPDATE asset
-        SET title = COALESCE(%s, title),
-            summary = COALESCE(%s, summary),
-            metadata = metadata || %s::jsonb,
-            updated_at = NOW()
-        WHERE id = %s
-        """,
-        (title, summary, json.dumps(companion_data), asset_id)
-    )
+    if date_est:
+        cur.execute(
+            """
+            UPDATE asset
+            SET title = COALESCE(%s, title),
+                summary = COALESCE(%s, summary),
+                date_estimated = COALESCE(date_estimated, %s),
+                date_precision = COALESCE(NULLIF(date_precision, 'unknown'), %s),
+                metadata = metadata || %s::jsonb,
+                updated_at = NOW()
+            WHERE id = %s
+            """,
+            (title, summary, date_est, date_prec, json.dumps(companion_data), asset_id)
+        )
+    else:
+        cur.execute(
+            """
+            UPDATE asset
+            SET title = COALESCE(%s, title),
+                summary = COALESCE(%s, summary),
+                metadata = metadata || %s::jsonb,
+                updated_at = NOW()
+            WHERE id = %s
+            """,
+            (title, summary, json.dumps(companion_data), asset_id)
+        )
     conn.commit()
     cur.close()
 

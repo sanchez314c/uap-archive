@@ -10,9 +10,12 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'The UAP Archive - Declassified UAP/UFO Document Portal',
+  title: 'TUA - The UAP Archive',
   description: 'The largest searchable collection of declassified UAP/UFO documents, congressional testimony, military reports, sighting databases, and video evidence. 5,000+ documents from 40+ government sources.',
-  keywords: ['UAP', 'UFO', 'declassified', 'documents', 'FOIA', 'AARO', 'Blue Book', 'intelligence', 'sightings', 'disclosure', 'Congress', 'Pentagon'],
+  keywords: ['UAP', 'UFO', 'declassified', 'documents', 'FOIA', 'AARO', 'Blue Book', 'intelligence', 'sightings', 'disclosure', 'Congress', 'Pentagon', 'TUA'],
+  icons: {
+    icon: '/icon.svg',
+  },
   metadataBase: new URL('https://uap.jasonpaulmichaels.co'),
   openGraph: {
     title: 'The UAP Archive',

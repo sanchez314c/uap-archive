@@ -161,20 +161,28 @@ export default function Sidebar() {
       >
         {/* Header */}
         <div className="flex items-center gap-3 p-4 border-b border-[var(--glass-border)] min-h-[60px]">
-          <div className="w-8 h-8 rounded-lg bg-[var(--accent-teal-dim)] flex items-center justify-center flex-shrink-0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" />
-              <path d="M2 17l10 5 10-5" />
-              <path d="M2 12l10 5 10-5" />
+          <Link href="/" className="w-8 h-8 rounded-lg bg-[var(--accent-teal-dim)] flex items-center justify-center flex-shrink-0 hover:bg-[var(--accent-teal)]/20 transition-colors">
+            <svg width="20" height="20" viewBox="0 0 120 120" fill="none">
+              <line x1="20" y1="35" x2="100" y2="35" stroke="var(--accent-teal)" strokeWidth="0.5" opacity="0.15"/>
+              <line x1="20" y1="55" x2="100" y2="55" stroke="var(--accent-teal)" strokeWidth="0.5" opacity="0.15"/>
+              <line x1="20" y1="75" x2="100" y2="75" stroke="var(--accent-teal)" strokeWidth="0.5" opacity="0.15"/>
+              <rect x="18" y="40" width="28" height="4" fill="var(--accent-teal)"/>
+              <rect x="30" y="40" width="4" height="36" fill="var(--accent-teal)"/>
+              <rect x="50" y="40" width="4" height="26" fill="var(--accent-teal)"/>
+              <rect x="68" y="40" width="4" height="26" fill="var(--accent-teal)"/>
+              <path d="M50 66 C50 76 54 80 61 80 C68 80 72 76 72 66" stroke="var(--accent-teal)" strokeWidth="4" fill="none"/>
+              <path d="M78 76 L88 40 L98 76" stroke="var(--accent-teal)" strokeWidth="4" fill="none" strokeLinejoin="miter"/>
+              <line x1="81.5" y1="64" x2="94.5" y2="64" stroke="var(--accent-teal)" strokeWidth="3.5"/>
+              <circle cx="60" cy="92" r="3" fill="var(--accent-teal)"/>
             </svg>
-          </div>
+          </Link>
           {!sidebarCollapsed && (
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold text-[var(--text-heading)] truncate">
-                UAP Archive
+                TUA
               </div>
               <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-widest">
-                Intelligence Portal
+                The UAP Archive
               </div>
             </div>
           )}
