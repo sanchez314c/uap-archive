@@ -92,8 +92,14 @@ export default function VideosPage() {
                 ) : (
                   <button
                     onClick={() => setActiveVideo(video.id)}
-                    className="relative aspect-video w-full bg-[var(--glass-bg)] flex items-center justify-center group cursor-pointer"
+                    className="relative aspect-video w-full bg-black flex items-center justify-center group cursor-pointer overflow-hidden"
                   >
+                    <img
+                      src={`${apiBase}/videos/${video.id}/thumbnail`}
+                      alt={video.title}
+                      className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                     <div className="w-16 h-16 rounded-full bg-[var(--accent-teal)]/20 border border-[var(--accent-teal)]/40 flex items-center justify-center group-hover:scale-110 group-hover:bg-[var(--accent-teal)]/30 transition-all">
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent-teal)" stroke="none">

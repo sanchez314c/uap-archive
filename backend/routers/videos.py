@@ -7,7 +7,10 @@ import os
 import uuid
 from typing import Optional
 
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 
 from backend.db import get_pool
 from backend.models import (
@@ -86,6 +89,17 @@ async def get_video(video_id: uuid.UUID) -> VideoDetail:
     data = dict(row)
     data["transcript"] = transcript
     return VideoDetail(**data)
+
+
+THUMB_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "video-thumbs"
+
+
+@router.get("/{video_id}/thumbnail", summary="Video thumbnail image")
+async def video_thumbnail(video_id: uuid.UUID):
+    thumb = THUMB_DIR / f"{video_id}.jpg"
+    if not thumb.is_file():
+        raise HTTPException(status_code=404, detail="Thumbnail not found")
+    return FileResponse(str(thumb), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/{video_id}/stream", summary="Stream video with range request support")
