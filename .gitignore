@@ -48,3 +48,4 @@ archive/
 
 # Generated content pipeline output
 content_output/
+!.env.example
