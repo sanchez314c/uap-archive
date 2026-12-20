@@ -16,8 +16,10 @@ router = APIRouter(prefix="/api/entities", tags=["entities"])
 
 @router.get("", response_model=EntityListResponse, summary="Paginated entity list")
 async def list_entities(
-    entity_type: Optional[str] = Query(None, description="person, organization, location, etc."),
-    q: Optional[str] = Query(None, description="Search by name"),
+    entity_type: Optional[str] = Query(
+        None, max_length=50, description="person, organization, location, etc."
+    ),
+    q: Optional[str] = Query(None, max_length=200, description="Search by name"),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> EntityListResponse:
@@ -48,16 +50,22 @@ async def list_entities(
             ORDER BY name ASC
             LIMIT ${idx} OFFSET ${idx + 1}
             """,
-            *params, per_page, offset,
+            *params,
+            per_page,
+            offset,
         )
 
     items = [EntityBrief(**dict(r)) for r in rows]
     pages = math.ceil(total / per_page) if total else 0
 
-    return EntityListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
+    return EntityListResponse(
+        items=items, total=total, page=page, per_page=per_page, pages=pages
+    )
 
 
-@router.get("/{entity_id}", response_model=EntityDetail, summary="Entity detail with mentions")
+@router.get(
+    "/{entity_id}", response_model=EntityDetail, summary="Entity detail with mentions"
+)
 async def get_entity(entity_id: uuid.UUID) -> EntityDetail:
     pool = get_pool()
     async with pool.acquire() as conn:

@@ -24,10 +24,14 @@ import psycopg2
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 log = logging.getLogger("09_embed")
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 QDRANT_URL = os.environ.get("QDRANT_URL", "http://localhost:41146")
 COLLECTION = "uap_chunks"
 EMBED_DIM = 768
@@ -41,6 +45,7 @@ SNIPPET_LEN = 300
 def get_device():
     try:
         import torch
+
         if torch.cuda.is_available():
             log.info("CUDA available, using GPU")
             return "cuda"
@@ -61,7 +66,9 @@ def ensure_collection(qclient):
         log.info(f"Created Qdrant collection '{COLLECTION}' ({EMBED_DIM}-dim cosine)")
     else:
         info = qclient.get_collection(COLLECTION)
-        log.info(f"Qdrant collection '{COLLECTION}' exists ({info.points_count} points)")
+        log.info(
+            f"Qdrant collection '{COLLECTION}' exists ({info.points_count} points)"
+        )
 
 
 def fetch_pending_chunks(conn, limit=0):
@@ -106,7 +113,9 @@ def embed_and_upsert(chunks, model, qclient, dry_run):
         normalize_embeddings=True,
     )
     encode_time = time.time() - t0
-    log.info(f"Encoding done in {encode_time:.1f}s ({len(texts) / encode_time:.0f} chunks/s)")
+    log.info(
+        f"Encoding done in {encode_time:.1f}s ({len(texts) / encode_time:.0f} chunks/s)"
+    )
 
     if dry_run:
         log.info(f"[DRY RUN] Would upsert {len(chunks)} vectors")
@@ -114,7 +123,14 @@ def embed_and_upsert(chunks, model, qclient, dry_run):
 
     # Build points
     points = []
-    for i, (chunk_id, asset_id, chunk_index, page_number, text, source_slug) in enumerate(chunks):
+    for i, (
+        chunk_id,
+        asset_id,
+        chunk_index,
+        page_number,
+        text,
+        source_slug,
+    ) in enumerate(chunks):
         point_id = int(hashlib.sha256(str(chunk_id).encode()).hexdigest()[:15], 16)
         payload = {
             "chunk_id": str(chunk_id),
@@ -131,7 +147,7 @@ def embed_and_upsert(chunks, model, qclient, dry_run):
     # Upsert in batches
     upserted = 0
     for i in range(0, len(points), UPSERT_BATCH):
-        batch = points[i:i + UPSERT_BATCH]
+        batch = points[i : i + UPSERT_BATCH]
         qclient.upsert(collection_name=COLLECTION, points=batch)
         upserted += len(batch)
         if upserted % 500 == 0:
@@ -142,13 +158,20 @@ def embed_and_upsert(chunks, model, qclient, dry_run):
 
 def main():
     ap = argparse.ArgumentParser(description="Embed text chunks and upsert to Qdrant")
-    ap.add_argument("--dry-run", action="store_true", help="Encode but skip Qdrant writes")
-    ap.add_argument("--batch-size", type=int, default=BATCH_SIZE, help="Embedding batch size")
-    ap.add_argument("--limit", type=int, default=0, help="Max chunks to process (0=all)")
+    ap.add_argument(
+        "--dry-run", action="store_true", help="Encode but skip Qdrant writes"
+    )
+    ap.add_argument(
+        "--batch-size", type=int, default=BATCH_SIZE, help="Embedding batch size"
+    )
+    ap.add_argument(
+        "--limit", type=int, default=0, help="Max chunks to process (0=all)"
+    )
     args = ap.parse_args()
 
     # Load model
     from sentence_transformers import SentenceTransformer
+
     device = get_device()
     log.info(f"Loading model {MODEL_NAME} on {device}...")
     model = SentenceTransformer(MODEL_NAME, device=device)

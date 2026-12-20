@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 import math
-from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 
 from backend.db import get_pool
 from backend.models import (
-    AssetBrief, AssetListResponse, SourceBrief, SourceDetail, SourceListResponse,
+    AssetBrief,
+    AssetListResponse,
+    SourceBrief,
+    SourceDetail,
+    SourceListResponse,
 )
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
 
-@router.get("", response_model=SourceListResponse, summary="List all sources with doc counts")
+@router.get(
+    "", response_model=SourceListResponse, summary="List all sources with doc counts"
+)
 async def list_sources() -> SourceListResponse:
     pool = get_pool()
     rows = await pool.fetch("""
@@ -31,9 +36,11 @@ async def list_sources() -> SourceListResponse:
     return SourceListResponse(sources=sources, total=len(sources))
 
 
-@router.get("/{slug}", response_model=SourceDetail, summary="Source detail with paginated docs")
+@router.get(
+    "/{slug}", response_model=SourceDetail, summary="Source detail with paginated docs"
+)
 async def get_source(
-    slug: str,
+    slug: str = Path(..., max_length=100),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> SourceDetail:
@@ -44,7 +51,8 @@ async def get_source(
             raise HTTPException(status_code=404, detail="Source not found")
 
         total = await conn.fetchval(
-            "SELECT count(*) FROM asset WHERE source_slug = $1", slug,
+            "SELECT count(*) FROM asset WHERE source_slug = $1",
+            slug,
         )
         offset = (page - 1) * per_page
         asset_rows = await conn.fetch(
@@ -56,7 +64,9 @@ async def get_source(
             ORDER BY date_estimated DESC NULLS LAST
             LIMIT $2 OFFSET $3
             """,
-            slug, per_page, offset,
+            slug,
+            per_page,
+            offset,
         )
 
     items = [AssetBrief(**dict(r)) for r in asset_rows]
@@ -66,7 +76,11 @@ async def get_source(
     # Use live count instead of stale document_count column
     source_data["document_count"] = total
     source_data["assets"] = AssetListResponse(
-        items=items, total=total, page=page, per_page=per_page, pages=pages,
+        items=items,
+        total=total,
+        page=page,
+        per_page=per_page,
+        pages=pages,
     )
 
     return SourceDetail(**source_data)

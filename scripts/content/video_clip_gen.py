@@ -18,21 +18,52 @@ from datetime import datetime
 import psycopg2
 import psycopg2.extras
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "clips")
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "clips",
+)
 
 HIGH_INTEREST_KEYWORDS = [
-    "unidentified", "anomalous", "unknown origin", "not ours",
-    "transmedium", "hypersonic", "no exhaust", "no wings",
-    "defied physics", "impossible", "anti-gravity",
-    "classified", "top secret", "restricted",
-    "recovered", "crash retrieval", "reverse engineer",
-    "non-human", "biologics", "intelligence",
-    "radar", "infrared", "FLIR", "gimbal",
-    "threat", "incursion", "airspace violation",
-    "congressional", "oversight", "whistleblower",
-    "program", "AATIP", "AAWSAP", "AARO", "Blue Book",
+    "unidentified",
+    "anomalous",
+    "unknown origin",
+    "not ours",
+    "transmedium",
+    "hypersonic",
+    "no exhaust",
+    "no wings",
+    "defied physics",
+    "impossible",
+    "anti-gravity",
+    "classified",
+    "top secret",
+    "restricted",
+    "recovered",
+    "crash retrieval",
+    "reverse engineer",
+    "non-human",
+    "biologics",
+    "intelligence",
+    "radar",
+    "infrared",
+    "FLIR",
+    "gimbal",
+    "threat",
+    "incursion",
+    "airspace violation",
+    "congressional",
+    "oversight",
+    "whistleblower",
+    "program",
+    "AATIP",
+    "AAWSAP",
+    "AARO",
+    "Blue Book",
 ]
 
 KEYWORD_PATTERN = re.compile(
@@ -70,7 +101,9 @@ def log(msg):
 
 def score_segment(text, filename=""):
     keyword_matches = KEYWORD_PATTERN.findall(text)
-    keyword_score = len(keyword_matches) + len(set(m.lower() for m in keyword_matches)) * 2
+    keyword_score = (
+        len(keyword_matches) + len(set(m.lower() for m in keyword_matches)) * 2
+    )
 
     speech_score = 0
     words = text.split()
@@ -128,13 +161,26 @@ def extract_clip(video_path, start_ms, end_ms, output_path):
     duration_s = (end_ms - start_ms) / 1000
 
     cmd = [
-        "ffmpeg", "-y",
-        "-ss", f"{start_s:.3f}",
-        "-i", video_path,
-        "-t", f"{duration_s:.3f}",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k",
-        "-movflags", "+faststart",
+        "ffmpeg",
+        "-y",
+        "-ss",
+        f"{start_s:.3f}",
+        "-i",
+        video_path,
+        "-t",
+        f"{duration_s:.3f}",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "23",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
         output_path,
     ]
 
@@ -187,12 +233,14 @@ def main():
 
         score = score_segment(row["text"], row["filename"])
         if score > 0:
-            by_asset[aid]["segments"].append({
-                "start_ms": row["start_ms"],
-                "end_ms": row["end_ms"],
-                "text": row["text"],
-                "score": score,
-            })
+            by_asset[aid]["segments"].append(
+                {
+                    "start_ms": row["start_ms"],
+                    "end_ms": row["end_ms"],
+                    "text": row["text"],
+                    "score": score,
+                }
+            )
 
     all_clips = []
     for aid, video in by_asset.items():
@@ -222,7 +270,9 @@ def main():
         out_name = f"{slug}_{clip['start_ms']}_{clip['end_ms']}.mp4"
         out_path = os.path.join(OUTPUT_DIR, out_name)
 
-        log(f"  [{i}] Extracting {clip['duration_s']}s from {clip['filename']} (score={clip['score']})")
+        log(
+            f"  [{i}] Extracting {clip['duration_s']}s from {clip['filename']} (score={clip['score']})"
+        )
 
         if extract_clip(clip["video_path"], clip["start_ms"], clip["end_ms"], out_path):
             clip["clip_path"] = out_path

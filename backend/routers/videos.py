@@ -5,17 +5,20 @@ from __future__ import annotations
 import math
 import os
 import uuid
-from typing import Optional
-
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from backend.db import get_pool
 from backend.models import (
-    TranscriptSegment, VideoBrief, VideoDetail, VideoListResponse,
+    TranscriptSegment,
+    VideoBrief,
+    VideoDetail,
+    VideoListResponse,
 )
+from backend.ratelimit import limiter
 from backend.services.file_server import serve_file_with_range
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
@@ -23,10 +26,10 @@ router = APIRouter(prefix="/api/videos", tags=["videos"])
 
 @router.get("", response_model=VideoListResponse, summary="List videos")
 async def list_videos(
-    source: Optional[str] = Query(None),
-    q: Optional[str] = Query(None),
-    sort: str = Query("date", description="date or title"),
-    order: str = Query("desc"),
+    source: Optional[str] = Query(None, max_length=100),
+    q: Optional[str] = Query(None, max_length=500),
+    sort: str = Query("date", pattern="^(date|title)$", description="date or title"),
+    order: str = Query("desc", pattern="^(asc|desc)$"),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> VideoListResponse:
@@ -60,21 +63,28 @@ async def list_videos(
             ORDER BY {sort_col} {sort_dir} NULLS LAST
             LIMIT ${idx} OFFSET ${idx + 1}
             """,
-            *params, per_page, offset,
+            *params,
+            per_page,
+            offset,
         )
 
     items = [VideoBrief(**dict(r)) for r in rows]
     pages = math.ceil(total / per_page) if total else 0
 
-    return VideoListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
+    return VideoListResponse(
+        items=items, total=total, page=page, per_page=per_page, pages=pages
+    )
 
 
-@router.get("/{video_id}", response_model=VideoDetail, summary="Video detail with transcript")
+@router.get(
+    "/{video_id}", response_model=VideoDetail, summary="Video detail with transcript"
+)
 async def get_video(video_id: uuid.UUID) -> VideoDetail:
     pool = get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT * FROM asset WHERE id = $1 AND asset_type = 'video'", video_id,
+            "SELECT * FROM asset WHERE id = $1 AND asset_type = 'video'",
+            video_id,
         )
         if not row:
             raise HTTPException(status_code=404, detail="Video not found")
@@ -95,11 +105,16 @@ THUMB_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "video-thum
 
 
 @router.get("/{video_id}/thumbnail", summary="Video thumbnail image")
-async def video_thumbnail(video_id: uuid.UUID):
+@limiter.exempt
+async def video_thumbnail(video_id: uuid.UUID, request: Request):
     thumb = THUMB_DIR / f"{video_id}.jpg"
     if not thumb.is_file():
         raise HTTPException(status_code=404, detail="Thumbnail not found")
-    return FileResponse(str(thumb), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(
+        str(thumb),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @router.get("/{video_id}/stream", summary="Stream video with range request support")
@@ -117,7 +132,10 @@ async def stream_video(video_id: uuid.UUID, request: Request):
         raise HTTPException(status_code=404, detail="Video file not found on disk")
 
     return await serve_file_with_range(
-        request, file_path, filename=row["filename"], inline=True,
+        request,
+        file_path,
+        filename=row["filename"],
+        inline=True,
     )
 
 
@@ -125,7 +143,8 @@ async def stream_video(video_id: uuid.UUID, request: Request):
 async def get_transcript(video_id: uuid.UUID) -> dict:
     pool = get_pool()
     row = await pool.fetchrow(
-        "SELECT id FROM asset WHERE id = $1 AND asset_type = 'video'", video_id,
+        "SELECT id FROM asset WHERE id = $1 AND asset_type = 'video'",
+        video_id,
     )
     if not row:
         raise HTTPException(status_code=404, detail="Video not found")
@@ -135,4 +154,8 @@ async def get_transcript(video_id: uuid.UUID) -> dict:
         video_id,
     )
     full_text = " ".join(r["text"] for r in segments)
-    return {"video_id": str(video_id), "text": full_text, "segment_count": len(segments)}
+    return {
+        "video_id": str(video_id),
+        "text": full_text,
+        "segment_count": len(segments),
+    }

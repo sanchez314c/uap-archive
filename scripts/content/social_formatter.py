@@ -12,7 +12,11 @@ import os
 import textwrap
 from datetime import datetime
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "social")
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "social",
+)
 
 BASE_URL = "https://uap.jasonpaulmichaels.co"
 
@@ -66,7 +70,7 @@ def format_x_post(excerpt):
         available = 280 - len(f"{header}\n\n\n\n{url}\n\n{hashtags}")
         if entity_str:
             available -= len(entity_str)
-        body = text[:max(50, available - 3)] + "..."
+        body = text[: max(50, available - 3)] + "..."
         post = f"{header}\n\n{body}\n\n{entity_str}{url}\n\n{hashtags}"
 
     return post
@@ -132,9 +136,17 @@ def format_youtube_meta(clip):
     )
 
     tags = [
-        "UAP", "UFO", "disclosure", source, "declassified",
-        "government", "military", "unidentified", "anomalous",
-        "phenomena", "UAP Archive",
+        "UAP",
+        "UFO",
+        "disclosure",
+        source,
+        "declassified",
+        "government",
+        "military",
+        "unidentified",
+        "anomalous",
+        "phenomena",
+        "UAP Archive",
     ]
 
     return {
@@ -159,29 +171,37 @@ def main():
 
         for i, ex in enumerate(excerpts[:20], 1):
             post = format_x_post(ex)
-            all_posts.append({
-                "type": "x_post",
-                "source_type": "excerpt",
-                "chunk_id": ex.get("chunk_id"),
-                "source": ex.get("source"),
-                "score": ex.get("score"),
-                "text": post,
-                "thumbnail": f"excerpt-{ex.get('chunk_id', i)}-social.jpg",
-            })
-
-            if ex.get("score", 0) >= 15:
-                thread = format_x_thread(ex)
-                all_posts.append({
-                    "type": "x_thread",
+            all_posts.append(
+                {
+                    "type": "x_post",
                     "source_type": "excerpt",
                     "chunk_id": ex.get("chunk_id"),
                     "source": ex.get("source"),
                     "score": ex.get("score"),
-                    "posts": thread,
-                })
+                    "text": post,
+                    "thumbnail": f"excerpt-{ex.get('chunk_id', i)}-social.jpg",
+                }
+            )
 
-        log(f"  Generated {len([p for p in all_posts if p['type'] == 'x_post'])} X posts")
-        log(f"  Generated {len([p for p in all_posts if p['type'] == 'x_thread'])} X threads")
+            if ex.get("score", 0) >= 15:
+                thread = format_x_thread(ex)
+                all_posts.append(
+                    {
+                        "type": "x_thread",
+                        "source_type": "excerpt",
+                        "chunk_id": ex.get("chunk_id"),
+                        "source": ex.get("source"),
+                        "score": ex.get("score"),
+                        "posts": thread,
+                    }
+                )
+
+        log(
+            f"  Generated {len([p for p in all_posts if p['type'] == 'x_post'])} X posts"
+        )
+        log(
+            f"  Generated {len([p for p in all_posts if p['type'] == 'x_thread'])} X threads"
+        )
     else:
         log(f"No excerpts at {excerpts_path}")
 
@@ -198,18 +218,22 @@ def main():
             meta["score"] = clip.get("score")
             yt_meta.append(meta)
 
-            post = format_x_post({
-                "source": clip.get("source"),
-                "title": clip.get("title"),
-                "text": clip.get("text", "")[:200],
-                "key_entities": [],
-            })
-            all_posts.append({
-                "type": "x_post",
-                "source_type": "video_clip",
-                "text": post,
-                "clip_filename": clip.get("clip_filename"),
-            })
+            post = format_x_post(
+                {
+                    "source": clip.get("source"),
+                    "title": clip.get("title"),
+                    "text": clip.get("text", "")[:200],
+                    "key_entities": [],
+                }
+            )
+            all_posts.append(
+                {
+                    "type": "x_post",
+                    "source_type": "video_clip",
+                    "text": post,
+                    "clip_filename": clip.get("clip_filename"),
+                }
+            )
 
         log(f"  Generated {len(yt_meta)} YouTube metadata entries")
     else:

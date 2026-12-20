@@ -8,8 +8,8 @@ from typing import Optional
 from fastapi import APIRouter, Query
 
 from backend.db import get_pool
-from backend.config import settings
 from backend.models import AssetBrief, AssetListResponse
+from backend.services.text_quality import clean_summary
 
 router = APIRouter(tags=["browse"])
 
@@ -22,17 +22,47 @@ _SORT_MAP = {
 }
 
 
-@router.get("/api/browse", response_model=AssetListResponse, summary="Browse documents with filters")
+@router.get(
+    "/api/browse",
+    response_model=AssetListResponse,
+    summary="Browse documents with filters",
+)
 async def browse_assets(
-    source: Optional[str] = Query(None, description="Filter by source slug"),
-    asset_type: Optional[str] = Query(None, description="Filter by asset type"),
-    doc_type: Optional[str] = Query(None, description="Filter by document type"),
-    date_from: Optional[str] = Query(None, description="Start date YYYY-MM-DD"),
-    date_to: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
-    classification: Optional[str] = Query(None, description="Filter by classification"),
-    q: Optional[str] = Query(None, description="Full-text search query"),
-    sort: str = Query("size", description="Sort field: date, title, source, size, created"),
-    order: str = Query("desc", description="Sort order: asc or desc"),
+    source: Optional[str] = Query(
+        None, max_length=100, description="Filter by source slug"
+    ),
+    asset_type: Optional[str] = Query(
+        None, max_length=50, description="Filter by asset type"
+    ),
+    doc_type: Optional[str] = Query(
+        None, max_length=50, description="Filter by document type"
+    ),
+    date_from: Optional[str] = Query(
+        None,
+        max_length=10,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Start date YYYY-MM-DD",
+    ),
+    date_to: Optional[str] = Query(
+        None,
+        max_length=10,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="End date YYYY-MM-DD",
+    ),
+    classification: Optional[str] = Query(
+        None, max_length=50, description="Filter by classification"
+    ),
+    q: Optional[str] = Query(
+        None, max_length=500, description="Full-text search query"
+    ),
+    sort: str = Query(
+        "size",
+        pattern="^(date|title|source|size|created)$",
+        description="Sort field: date, title, source, size, created",
+    ),
+    order: str = Query(
+        "desc", pattern="^(asc|desc)$", description="Sort order: asc or desc"
+    ),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> AssetListResponse:
@@ -48,9 +78,16 @@ async def browse_assets(
         idx += 1
 
     if asset_type:
-        conditions.append(f"asset_type = ${idx}")
-        params.append(asset_type)
-        idx += 1
+        # Support comma-separated multi-select from frontend filters
+        types = [t.strip() for t in asset_type.split(",") if t.strip()]
+        if len(types) == 1:
+            conditions.append(f"asset_type = ${idx}")
+            params.append(types[0])
+            idx += 1
+        elif types:
+            conditions.append(f"asset_type = ANY(${idx}::text[])")
+            params.append(types)
+            idx += 1
 
     if doc_type:
         conditions.append(f"doc_type = ${idx}")
@@ -68,9 +105,16 @@ async def browse_assets(
         idx += 1
 
     if classification:
-        conditions.append(f"classification = ${idx}")
-        params.append(classification)
-        idx += 1
+        # Support comma-separated multi-select from frontend filters
+        cls_list = [c.strip() for c in classification.split(",") if c.strip()]
+        if len(cls_list) == 1:
+            conditions.append(f"classification = ${idx}")
+            params.append(cls_list[0])
+            idx += 1
+        elif cls_list:
+            conditions.append(f"classification = ANY(${idx}::text[])")
+            params.append(cls_list)
+            idx += 1
 
     if q:
         conditions.append(f"tsv @@ plainto_tsquery('english', ${idx})")
@@ -101,10 +145,16 @@ async def browse_assets(
             {order_clause}
             LIMIT ${idx} OFFSET ${idx + 1}
             """,
-            *params, per_page, offset,
+            *params,
+            per_page,
+            offset,
         )
 
-    items = [AssetBrief(**dict(r)) for r in rows]
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["summary"] = clean_summary(d.get("summary"))
+        items.append(AssetBrief(**d))
     pages = math.ceil(total / per_page) if total else 0
 
     return AssetListResponse(

@@ -19,6 +19,7 @@ def init_client() -> None:
     global _client, _available
     try:
         from qdrant_client import QdrantClient
+
         _client = QdrantClient(
             host=settings.qdrant_host,
             port=settings.qdrant_port,
@@ -27,7 +28,9 @@ def init_client() -> None:
         )
         _client.get_collections()
         _available = True
-        log.info("Qdrant connected at %s:%s", settings.qdrant_host, settings.qdrant_port)
+        log.info(
+            "Qdrant connected at %s:%s", settings.qdrant_host, settings.qdrant_port
+        )
     except Exception:
         _client = None
         _available = False
@@ -37,6 +40,7 @@ def _get_encoder():
     global _encoder
     if _encoder is None:
         from sentence_transformers import SentenceTransformer
+
         _encoder = SentenceTransformer(EMBED_MODEL)
         log.info("Loaded embedding model %s", EMBED_MODEL)
     return _encoder
@@ -46,17 +50,15 @@ def is_available() -> bool:
     return _available
 
 
-def get_client():
-    return _client
-
-
 def encode_query(text: str) -> list[float]:
     encoder = _get_encoder()
     vec = encoder.encode(text, normalize_embeddings=True)
     return vec.tolist()
 
 
-async def search_vectors(collection: str, vector: list[float], limit: int = 50) -> list[dict]:
+async def search_vectors(
+    collection: str, vector: list[float], limit: int = 50
+) -> list[dict]:
     if not _available or not _client or not vector:
         return []
     try:

@@ -2,7 +2,6 @@
 """Extract dates from asset filenames/paths using regex patterns."""
 
 import re
-import sys
 from datetime import date
 
 import psycopg2
@@ -16,9 +15,21 @@ PATTERNS = [
     # YYYY-MM-DD (e.g., 1994-06-01358)
     (re.compile(r"(?<!\d)(19\d{2}|20[0-2]\d)-(0[1-9]|1[0-2])"), "year"),
     # Month-Day-Year like Apr24-2014, Apr23-2014
-    (re.compile(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(\d{1,2})-?(19\d{2}|20[0-2]\d)", re.IGNORECASE), "exact"),
+    (
+        re.compile(
+            r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(\d{1,2})-?(19\d{2}|20[0-2]\d)",
+            re.IGNORECASE,
+        ),
+        "exact",
+    ),
     # Month-Year like DEC_2023, Oct-2023, May-2020
-    (re.compile(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[_-]?(19\d{2}|20[0-2]\d)", re.IGNORECASE), "year"),
+    (
+        re.compile(
+            r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[_-]?(19\d{2}|20[0-2]\d)",
+            re.IGNORECASE,
+        ),
+        "year",
+    ),
     # Year at end of filename slug: something-2024, something_2020
     (re.compile(r"[-_](19[4-9]\d|20[0-2]\d)(?:[-_\.]|$)"), "year"),
     # Year in middle: DOW-UAP-PR26_UAE-Oct-2023.mp4
@@ -28,8 +39,18 @@ PATTERNS = [
 ]
 
 MONTHS = {
-    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
-    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12
+    "jan": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "may": 5,
+    "jun": 6,
+    "jul": 7,
+    "aug": 8,
+    "sep": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
 }
 
 # Filenames that look like years but aren't (UK MOD DEFE reference numbers, etc.)
@@ -42,7 +63,10 @@ def extract_date(filename, original_path):
     # Skip DEFE reference numbers that look like years
     if DEFE_PATTERN.search(filename):
         # DEFE files: try to find year in original_path directory structure instead
-        path_match = re.search(r"(19[4-9]\d|20[0-2]\d)", original_path.split("/")[-2] if "/" in original_path else "")
+        path_match = re.search(
+            r"(19[4-9]\d|20[0-2]\d)",
+            original_path.split("/")[-2] if "/" in original_path else "",
+        )
         if path_match:
             year = int(path_match.group(1))
             if 1940 <= year <= 2026:
@@ -120,7 +144,9 @@ def extract_date(filename, original_path):
         # Only accept if year is plausible UAP range (1947-2026)
         if 1947 <= year <= 2026:
             # Avoid catalog numbers: 059uap00011, 24-F-0250
-            if not re.match(r"\d{3,}", filename) and not re.match(r"\d{2}-[A-Z]-\d+", filename):
+            if not re.match(r"\d{3,}", filename) and not re.match(
+                r"\d{2}-[A-Z]-\d+", filename
+            ):
                 return date(year, 1, 1), "year"
 
     # Try path-based extraction as last resort
@@ -139,7 +165,9 @@ def main():
     conn = psycopg2.connect(DB_DSN)
     cur = conn.cursor()
 
-    cur.execute("SELECT id, filename, original_path FROM asset WHERE date_estimated IS NULL")
+    cur.execute(
+        "SELECT id, filename, original_path FROM asset WHERE date_estimated IS NULL"
+    )
     rows = cur.fetchall()
     print(f"Processing {len(rows)} assets with null dates...")
 
@@ -155,7 +183,7 @@ def main():
         if len(batch) >= 500:
             cur.executemany(
                 "UPDATE asset SET date_estimated = %s, date_precision = %s WHERE id = %s",
-                batch
+                batch,
             )
             conn.commit()
             batch = []
@@ -163,7 +191,7 @@ def main():
     if batch:
         cur.executemany(
             "UPDATE asset SET date_estimated = %s, date_precision = %s WHERE id = %s",
-            batch
+            batch,
         )
         conn.commit()
 

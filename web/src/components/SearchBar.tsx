@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent } from "react";
 
 interface SearchBarProps {
   value?: string;
@@ -9,19 +9,19 @@ interface SearchBarProps {
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
-  size?: 'default' | 'large';
+  size?: "default" | "large";
 }
 
 export default function SearchBar({
   value: controlledValue,
   onChange,
   onSubmit,
-  placeholder = 'Search declassified documents...',
-  className = '',
+  placeholder = "Search declassified documents...",
+  className = "",
   autoFocus = false,
-  size = 'default',
+  size = "default",
 }: SearchBarProps) {
-  const [internalValue, setInternalValue] = useState('');
+  const [internalValue, setInternalValue] = useState("");
   const value = controlledValue ?? internalValue;
 
   const handleChange = (v: string) => {
@@ -34,16 +34,15 @@ export default function SearchBar({
     if (value.trim()) onSubmit?.(value.trim());
   };
 
-  const sizeClasses = size === 'large'
-    ? 'py-4 px-6 text-lg'
-    : 'py-2.5 px-4 text-sm';
+  const sizeClasses =
+    size === "large" ? "py-4 px-6 text-lg" : "py-2.5 px-4 text-sm";
 
   return (
     <form onSubmit={handleSubmit} className={`relative ${className}`}>
       <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
         <svg
-          width={size === 'large' ? 22 : 18}
-          height={size === 'large' ? 22 : 18}
+          width={size === "large" ? 22 : 18}
+          height={size === "large" ? 22 : 18}
           viewBox="0 0 24 24"
           fill="none"
           stroke="var(--text-muted)"
@@ -61,7 +60,7 @@ export default function SearchBar({
         onChange={(e) => handleChange(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className={`glass-input w-full ${sizeClasses} ${size === 'large' ? 'pl-14' : 'pl-11'}`}
+        className={`glass-input w-full ${sizeClasses} ${size === "large" ? "pl-14" : "pl-11"}`}
       />
     </form>
   );

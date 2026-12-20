@@ -16,13 +16,14 @@ Requires: ffmpeg, ffprobe (apt install ffmpeg)
 import json
 import os
 import subprocess
-import sys
 from datetime import datetime
 from pathlib import Path
 
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 THUMB_POSITIONS = [0.10, 0.50, 0.90]  # percentage of duration
 
 
@@ -35,8 +36,10 @@ def ffprobe_metadata(video_path):
     """Extract video metadata via ffprobe. Returns dict or None on failure."""
     cmd = [
         "ffprobe",
-        "-v", "quiet",
-        "-print_format", "json",
+        "-v",
+        "quiet",
+        "-print_format",
+        "json",
         "-show_format",
         "-show_streams",
         str(video_path),
@@ -119,10 +122,14 @@ def generate_thumbnails(video_path, duration_seconds, thumb_dir):
 
         cmd = [
             "ffmpeg",
-            "-ss", str(ts),
-            "-i", str(video_path),
-            "-vframes", "1",
-            "-q:v", "2",
+            "-ss",
+            str(ts),
+            "-i",
+            str(video_path),
+            "-vframes",
+            "1",
+            "-q:v",
+            "2",
             "-y",
             str(thumb_path),
         ]
@@ -164,7 +171,7 @@ def update_asset(conn, asset_id, meta, thumbnail_paths):
             meta.get("height"),
             json.dumps(metadata_jsonb),
             asset_id,
-        )
+        ),
     )
     conn.commit()
     cur.close()
@@ -225,7 +232,9 @@ def main():
         processed += 1
 
         resolution = f"{meta.get('width', '?')}x{meta.get('height', '?')}"
-        log(f"  [{i}/{len(rows)}] {filename} | {duration}s | {resolution} | {len(thumb_paths)} thumbs")
+        log(
+            f"  [{i}/{len(rows)}] {filename} | {duration}s | {resolution} | {len(thumb_paths)} thumbs"
+        )
 
     hours = total_duration // 3600
     mins = (total_duration % 3600) // 60

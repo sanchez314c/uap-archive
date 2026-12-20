@@ -13,9 +13,9 @@ Requires: pip install openai psycopg2-binary fitz (pymupdf)
 """
 
 import argparse
-import re
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -24,7 +24,9 @@ from pathlib import Path
 import fitz  # PyMuPDF
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 
 # Default to Z.AI endpoint; override via env
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1")
@@ -101,7 +103,7 @@ def call_llm(text, retries=3):
             # Strip markdown code fences if present
             if content.startswith("```"):
                 lines = content.split("\n")
-                lines = [l for l in lines if not l.startswith("```")]
+                lines = [line for line in lines if not line.startswith("```")]
                 content = "\n".join(lines)
 
             return json.loads(content)
@@ -136,7 +138,10 @@ def update_asset(conn, asset_id, extracted):
                 if m:
                     try:
                         from datetime import date as dt_date
-                        date_est = dt_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+                        date_est = dt_date(
+                            int(m.group(1)), int(m.group(2)), int(m.group(3))
+                        )
                         date_prec = "exact"
                         break
                     except ValueError:
@@ -147,6 +152,7 @@ def update_asset(conn, asset_id, extracted):
                     year = int(m.group(1))
                     if 1940 <= year <= 2026:
                         from datetime import date as dt_date
+
                         date_est = dt_date(year, 1, 1)
                         date_prec = "year"
 
@@ -172,7 +178,7 @@ def update_asset(conn, asset_id, extracted):
                 updated_at = NOW()
             WHERE id = %s
             """,
-            (title, summary, date_est, date_prec, json.dumps(companion_data), asset_id)
+            (title, summary, date_est, date_prec, json.dumps(companion_data), asset_id),
         )
     else:
         cur.execute(
@@ -184,7 +190,7 @@ def update_asset(conn, asset_id, extracted):
                 updated_at = NOW()
             WHERE id = %s
             """,
-            (title, summary, json.dumps(companion_data), asset_id)
+            (title, summary, json.dumps(companion_data), asset_id),
         )
     conn.commit()
     cur.close()
@@ -193,15 +199,28 @@ def update_asset(conn, asset_id, extracted):
 def save_companion_json(pdf_path, extracted):
     """Save JSON sidecar file alongside the PDF."""
     companion_path = Path(pdf_path).with_suffix(".companion.json")
-    companion_path.write_text(json.dumps(extracted, indent=2, ensure_ascii=False), encoding="utf-8")
+    companion_path.write_text(
+        json.dumps(extracted, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     return str(companion_path)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Generate document companion metadata via LLM")
-    ap.add_argument("--limit", type=int, default=0, help="Max documents to process (0=all)")
-    ap.add_argument("--dry-run", action="store_true", help="Extract text only, don't call LLM")
-    ap.add_argument("--delay", type=float, default=0.5, help="Seconds between LLM calls (rate limit)")
+    ap = argparse.ArgumentParser(
+        description="Generate document companion metadata via LLM"
+    )
+    ap.add_argument(
+        "--limit", type=int, default=0, help="Max documents to process (0=all)"
+    )
+    ap.add_argument(
+        "--dry-run", action="store_true", help="Extract text only, don't call LLM"
+    )
+    ap.add_argument(
+        "--delay",
+        type=float,
+        default=0.5,
+        help="Seconds between LLM calls (rate limit)",
+    )
     args = ap.parse_args()
 
     if not LLM_API_KEY and not args.dry_run:
@@ -257,11 +276,11 @@ def main():
             continue
 
         update_asset(conn, asset_id, extracted)
-        companion_path = save_companion_json(pdf_path, extracted)
+        save_companion_json(pdf_path, extracted)
         ok += 1
 
         title = extracted.get("title", "?")[:60]
-        log(f"  [{i}/{len(rows)}] {filename} -> \"{title}\"")
+        log(f'  [{i}/{len(rows)}] {filename} -> "{title}"')
 
         if args.delay > 0:
             time.sleep(args.delay)

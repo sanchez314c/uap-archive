@@ -16,13 +16,14 @@ Requires: pip install pymupdf psycopg2-binary
 import argparse
 import os
 import re
-import sys
 from datetime import datetime
 
 import fitz  # PyMuPDF
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 TOKENS_PER_CHUNK = 500
 OVERLAP_TOKENS = 50
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -66,12 +67,14 @@ def chunk_page_text(page_text, page_num):
 
         if current_tokens + s_tokens > TOKENS_PER_CHUNK and current:
             _last_start, last_end, _ = current[-1]
-            chunks.append({
-                "page": page_num,
-                "char_start": current_start_char,
-                "char_end": last_end,
-                "text": " ".join(c[2] for c in current).strip(),
-            })
+            chunks.append(
+                {
+                    "page": page_num,
+                    "char_start": current_start_char,
+                    "char_end": last_end,
+                    "text": " ".join(c[2] for c in current).strip(),
+                }
+            )
             # Overlap: keep last N tokens worth of sentences
             ov = []
             ov_tokens = 0
@@ -89,12 +92,14 @@ def chunk_page_text(page_text, page_num):
 
     if current:
         _last_start, last_end, _ = current[-1]
-        chunks.append({
-            "page": page_num,
-            "char_start": current_start_char,
-            "char_end": last_end,
-            "text": " ".join(c[2] for c in current).strip(),
-        })
+        chunks.append(
+            {
+                "page": page_num,
+                "char_start": current_start_char,
+                "char_end": last_end,
+                "text": " ".join(c[2] for c in current).strip(),
+            }
+        )
 
     return chunks
 
@@ -131,7 +136,15 @@ def process_pdf(conn, asset_id, pdf_path):
             INSERT INTO chunk (asset_id, chunk_index, text, page_number, char_start, char_end, token_count)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (asset_id, i, clean_text, ch["page"], ch["char_start"], ch["char_end"], token_count)
+            (
+                asset_id,
+                i,
+                clean_text,
+                ch["page"],
+                ch["char_start"],
+                ch["char_end"],
+                token_count,
+            ),
         )
     conn.commit()
     cur.close()
@@ -139,7 +152,9 @@ def process_pdf(conn, asset_id, pdf_path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Chunk OCR'd PDFs into searchable text chunks")
+    ap = argparse.ArgumentParser(
+        description="Chunk OCR'd PDFs into searchable text chunks"
+    )
     ap.add_argument("--limit", type=int, default=0, help="Max PDFs to process (0=all)")
     args = ap.parse_args()
 
@@ -182,9 +197,13 @@ def main():
             total_chunks += count
 
         if i % 50 == 0:
-            log(f"  [{i}/{len(rows)}] ok={ok} empty={empty} fail={fail} chunks={total_chunks}")
+            log(
+                f"  [{i}/{len(rows)}] ok={ok} empty={empty} fail={fail} chunks={total_chunks}"
+            )
 
-    log(f"DONE docs={len(rows)} chunked={ok} empty={empty} failed={fail} total_chunks={total_chunks}")
+    log(
+        f"DONE docs={len(rows)} chunked={ok} empty={empty} failed={fail} total_chunks={total_chunks}"
+    )
     conn.close()
 
 

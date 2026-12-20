@@ -19,14 +19,15 @@ Requires:
 import argparse
 import os
 import subprocess
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 TEXT_LAYER_MIN_CHARS = 100
 POOL_SIZE = 20
 
@@ -40,8 +41,7 @@ def has_text_layer(pdf_path):
     """Check if PDF already has searchable text via pdftotext."""
     try:
         result = subprocess.run(
-            ["pdftotext", str(pdf_path), "-"],
-            capture_output=True, timeout=120
+            ["pdftotext", str(pdf_path), "-"], capture_output=True, timeout=120
         )
         text = result.stdout.decode("utf-8", errors="replace").strip()
         return len(text) > TEXT_LAYER_MIN_CHARS
@@ -62,9 +62,12 @@ def run_ocr(row):
         "--skip-text",
         "--deskew",
         "--clean-final",
-        "--jobs", "4",
-        "--optimize", "1",
-        "--output-type", "pdf",
+        "--jobs",
+        "4",
+        "--optimize",
+        "1",
+        "--output-type",
+        "pdf",
         "--quiet",
     ]
 
@@ -96,7 +99,7 @@ def update_status(conn, asset_id, status):
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE asset SET ocr_status = %s, updated_at = NOW() WHERE id = %s",
-            (status, asset_id)
+            (status, asset_id),
         )
     conn.commit()
 
@@ -105,7 +108,9 @@ def main():
     ap = argparse.ArgumentParser(description="OCR pipeline for UAP Archive PDFs")
     ap.add_argument("--limit", type=int, default=0, help="Max PDFs to process (0=all)")
     ap.add_argument("--workers", type=int, default=POOL_SIZE, help="Parallel workers")
-    ap.add_argument("--dry-run", action="store_true", help="Check text layers only, no OCR")
+    ap.add_argument(
+        "--dry-run", action="store_true", help="Check text layers only, no OCR"
+    )
     args = ap.parse_args()
 
     conn = psycopg2.connect(DB_DSN)

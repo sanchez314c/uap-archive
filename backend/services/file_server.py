@@ -43,7 +43,14 @@ def _guess_mime(path: str) -> str:
 
 def _sanitize_filename(name: str) -> str:
     """Strip characters that could break Content-Disposition headers."""
-    return re.sub(r'[^\w\s\-.]', '_', name).strip()[:200]
+    return re.sub(r"[^\w\s\-.]", "_", name).strip()[:200]
+
+
+_ALLOWED_ROOTS = (
+    "/home/user/RAID/Personal-Files/UAP-Files",
+    "/home/user/RAID/Development/Projects/portfolio/00-ACTIVE/uap-archive/data",
+    "/tmp/uap-nara-cache",
+)
 
 
 async def serve_file_with_range(
@@ -62,10 +69,13 @@ async def serve_file_with_range(
         filename: Override filename for Content-Disposition.
         inline: True for inline display, False for attachment/download.
     """
-    if not os.path.isfile(file_path):
+    resolved = os.path.realpath(file_path)
+    if not any(resolved.startswith(root) for root in _ALLOWED_ROOTS):
+        raise HTTPException(status_code=403, detail="Access denied")
+    if not os.path.isfile(resolved):
         raise HTTPException(status_code=404, detail="File not found on disk")
 
-    file_stat = os.stat(file_path)
+    file_stat = os.stat(resolved)
     file_size = file_stat[stat.ST_SIZE]
     content_type = media_type or _guess_mime(file_path)
     display_name = _sanitize_filename(filename or os.path.basename(file_path))
@@ -76,7 +86,7 @@ async def serve_file_with_range(
     if not range_header:
         # Full file response
         def iter_full():
-            with open(file_path, "rb") as f:
+            with open(resolved, "rb") as f:
                 while chunk := f.read(65536):
                     yield chunk
 
@@ -110,7 +120,7 @@ async def serve_file_with_range(
     content_length = end - start + 1
 
     def iter_range():
-        with open(file_path, "rb") as f:
+        with open(resolved, "rb") as f:
             f.seek(start)
             remaining = content_length
             while remaining > 0:

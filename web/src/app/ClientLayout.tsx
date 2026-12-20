@@ -1,9 +1,13 @@
-'use client';
+"use client";
 
-import Sidebar from '@/components/Sidebar';
-import { useAppStore } from '@/lib/store';
+import Sidebar from "@/components/Sidebar";
+import { useAppStore } from "@/lib/store";
 
-export default function ClientLayout({ children }: { children: React.ReactNode }) {
+export default function ClientLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { sidebarCollapsed } = useAppStore();
 
   return (

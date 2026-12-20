@@ -18,8 +18,8 @@ async def health_check() -> HealthResponse:
         async with pool.acquire() as conn:
             await conn.fetchval("SELECT 1")
         db_status = "ok"
-    except Exception as e:
-        db_status = f"error: {e}"
+    except Exception:
+        db_status = "error"
 
     qdrant_status = "ok" if qdrant_available() else "unavailable"
 

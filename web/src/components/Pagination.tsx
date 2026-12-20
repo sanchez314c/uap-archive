@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 interface PaginationProps {
   page: number;
@@ -7,22 +7,31 @@ interface PaginationProps {
   className?: string;
 }
 
-export default function Pagination({ page, totalPages, onPageChange, className = '' }: PaginationProps) {
+export default function Pagination({
+  page,
+  totalPages,
+  onPageChange,
+  className = "",
+}: PaginationProps) {
   if (totalPages <= 1) return null;
 
   const getPages = () => {
-    const pages: (number | 'ellipsis')[] = [];
+    const pages: (number | "ellipsis")[] = [];
     const delta = 2;
 
     pages.push(1);
 
-    if (page - delta > 2) pages.push('ellipsis');
+    if (page - delta > 2) pages.push("ellipsis");
 
-    for (let i = Math.max(2, page - delta); i <= Math.min(totalPages - 1, page + delta); i++) {
+    for (
+      let i = Math.max(2, page - delta);
+      i <= Math.min(totalPages - 1, page + delta);
+      i++
+    ) {
       pages.push(i);
     }
 
-    if (page + delta < totalPages - 1) pages.push('ellipsis');
+    if (page + delta < totalPages - 1) pages.push("ellipsis");
 
     if (totalPages > 1) pages.push(totalPages);
 
@@ -40,7 +49,7 @@ export default function Pagination({ page, totalPages, onPageChange, className =
       </button>
 
       {getPages().map((p, i) =>
-        p === 'ellipsis' ? (
+        p === "ellipsis" ? (
           <span key={`e-${i}`} className="px-2 text-[var(--text-dim)]">
             ...
           </span>
@@ -50,13 +59,13 @@ export default function Pagination({ page, totalPages, onPageChange, className =
             onClick={() => onPageChange(p)}
             className={`w-9 h-9 text-sm rounded-lg border transition-colors ${
               p === page
-                ? 'border-[var(--accent-teal)] bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]'
-                : 'border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-teal)]'
+                ? "border-[var(--accent-teal)] bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]"
+                : "border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-teal)]"
             }`}
           >
             {p}
           </button>
-        )
+        ),
       )}
 
       <button

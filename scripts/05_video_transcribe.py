@@ -26,7 +26,9 @@ from pathlib import Path
 
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 WHISPER_MODEL = "large-v3"
 
 
@@ -39,9 +41,12 @@ def extract_audio(video_path, audio_path):
     """Extract mono 16kHz WAV from video."""
     cmd = [
         "ffmpeg",
-        "-i", str(video_path),
-        "-ac", "1",
-        "-ar", "16000",
+        "-i",
+        str(video_path),
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
         "-y",
         str(audio_path),
     ]
@@ -99,7 +104,7 @@ def save_transcripts(conn, asset_id, segments):
             INSERT INTO video_transcript (asset_id, start_ms, end_ms, text, confidence)
             VALUES (%s, %s, %s, %s, %s)
             """,
-            (asset_id, start_ms, end_ms, text, confidence)
+            (asset_id, start_ms, end_ms, text, confidence),
         )
     conn.commit()
     cur.close()
@@ -108,8 +113,12 @@ def save_transcripts(conn, asset_id, segments):
 def main():
     ap = argparse.ArgumentParser(description="Transcribe video assets via Whisper")
     ap.add_argument("--model", default=WHISPER_MODEL, help="Whisper model size")
-    ap.add_argument("--limit", type=int, default=0, help="Max videos to process (0=all)")
-    ap.add_argument("--force", action="store_true", help="Re-transcribe even if segments exist")
+    ap.add_argument(
+        "--limit", type=int, default=0, help="Max videos to process (0=all)"
+    )
+    ap.add_argument(
+        "--force", action="store_true", help="Re-transcribe even if segments exist"
+    )
     args = ap.parse_args()
 
     # Check whisper availability
@@ -189,7 +198,9 @@ def main():
             if args.force:
                 # Clear existing transcripts
                 dcur = conn.cursor()
-                dcur.execute("DELETE FROM video_transcript WHERE asset_id = %s", (asset_id,))
+                dcur.execute(
+                    "DELETE FROM video_transcript WHERE asset_id = %s", (asset_id,)
+                )
                 conn.commit()
                 dcur.close()
 
@@ -202,10 +213,12 @@ def main():
 
             word_count = sum(len(s["text"].split()) for s in segments)
             total_words += word_count
-            total_duration += (duration_s or 0)
+            total_duration += duration_s or 0
             ok += 1
 
-            log(f"    {len(segments)} segments, {word_count} words, lang={lang}, {elapsed:.1f}s")
+            log(
+                f"    {len(segments)} segments, {word_count} words, lang={lang}, {elapsed:.1f}s"
+            )
 
         finally:
             if os.path.exists(audio_path):

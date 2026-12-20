@@ -9,8 +9,12 @@ from fastapi import APIRouter, Query
 
 from backend.db import get_pool
 from backend.models import (
-    HeatmapPoint, HeatmapResponse, ShapeCount, ShapeListResponse,
-    SightingBrief, SightingListResponse,
+    HeatmapPoint,
+    HeatmapResponse,
+    ShapeCount,
+    ShapeListResponse,
+    SightingBrief,
+    SightingListResponse,
 )
 
 router = APIRouter(prefix="/api/sightings", tags=["sightings"])
@@ -18,12 +22,16 @@ router = APIRouter(prefix="/api/sightings", tags=["sightings"])
 
 @router.get("", response_model=SightingListResponse, summary="Paginated sighting list")
 async def list_sightings(
-    source: Optional[str] = Query(None, description="NUFORC, GEIPAN, MILITARY, OTHER"),
-    shape: Optional[str] = Query(None),
-    country: Optional[str] = Query(None),
-    state: Optional[str] = Query(None),
-    date_from: Optional[str] = Query(None),
-    date_to: Optional[str] = Query(None),
+    source: Optional[str] = Query(
+        None, max_length=50, description="NUFORC, GEIPAN, MILITARY, OTHER"
+    ),
+    shape: Optional[str] = Query(None, max_length=50),
+    country: Optional[str] = Query(None, max_length=100),
+    state: Optional[str] = Query(None, max_length=100),
+    date_from: Optional[str] = Query(
+        None, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$"
+    ),
+    date_to: Optional[str] = Query(None, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> SightingListResponse:
@@ -75,20 +83,34 @@ async def list_sightings(
             ORDER BY date_occurred DESC NULLS LAST
             LIMIT ${idx} OFFSET ${idx + 1}
             """,
-            *params, per_page, offset,
+            *params,
+            per_page,
+            offset,
         )
 
     items = [SightingBrief(**dict(r)) for r in rows]
     pages = math.ceil(total / per_page) if total else 0
 
-    return SightingListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
+    return SightingListResponse(
+        items=items, total=total, page=page, per_page=per_page, pages=pages
+    )
 
 
-@router.get("/heatmap", response_model=HeatmapResponse, summary="Aggregated heatmap clusters")
+@router.get(
+    "/heatmap", response_model=HeatmapResponse, summary="Aggregated heatmap clusters"
+)
 async def sighting_heatmap(
-    resolution: float = Query(1.0, description="Grid cell size in degrees (smaller = finer)"),
-    date_from: Optional[str] = Query(None),
-    date_to: Optional[str] = Query(None),
+    resolution: float = Query(
+        1.0, ge=0.1, le=10.0, description="Grid cell size in degrees (0.1-10)"
+    ),
+    date_from: Optional[str] = Query(
+        None, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$"
+    ),
+    date_to: Optional[str] = Query(None, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    shape: Optional[str] = Query(None, max_length=50),
+    source: Optional[str] = Query(
+        None, max_length=50, description="NUFORC, GEIPAN, MILITARY, OTHER"
+    ),
 ) -> HeatmapResponse:
     """Grid-based spatial aggregation for rendering 1.5M+ sightings as a heatmap."""
     pool = get_pool()
@@ -106,6 +128,16 @@ async def sighting_heatmap(
         params.append(date_to)
         idx += 1
 
+    if shape:
+        conditions.append(f"LOWER(shape) = LOWER(${idx})")
+        params.append(shape)
+        idx += 1
+
+    if source:
+        conditions.append(f"source = ${idx}")
+        params.append(source)
+        idx += 1
+
     where = "WHERE " + " AND ".join(conditions)
 
     rows = await pool.fetch(
@@ -118,17 +150,25 @@ async def sighting_heatmap(
         {where}
         GROUP BY lat, lng
         ORDER BY count DESC
+        LIMIT 10000
         """,
         *params,
     )
 
-    points = [HeatmapPoint(lat=float(r["lat"]), lng=float(r["lng"]), count=r["count"]) for r in rows]
+    points = [
+        HeatmapPoint(lat=float(r["lat"]), lng=float(r["lng"]), count=r["count"])
+        for r in rows
+    ]
     total = sum(p.count for p in points)
 
     return HeatmapResponse(points=points, total_sightings=total)
 
 
-@router.get("/shapes", response_model=ShapeListResponse, summary="Distinct sighting shapes with counts")
+@router.get(
+    "/shapes",
+    response_model=ShapeListResponse,
+    summary="Distinct sighting shapes with counts",
+)
 async def sighting_shapes() -> ShapeListResponse:
     pool = get_pool()
     rows = await pool.fetch("""

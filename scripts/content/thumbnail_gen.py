@@ -21,7 +21,11 @@ except ImportError:
     print("pip install Pillow required")
     raise SystemExit(1)
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "thumbnails")
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "thumbnails",
+)
 
 BG_COLOR = (10, 11, 14)
 TEAL = (20, 184, 166)
@@ -138,7 +142,13 @@ def generate_excerpt_thumbnail(excerpt, size, output_path):
             tw = bbox[2] - bbox[0] + 16
             if tx + tw > w - 40:
                 break
-            draw_rounded_rect(draw, (tx, ty, tx + tw, ty + 26), 4, fill=(30, 32, 40), outline=(60, 62, 80))
+            draw_rounded_rect(
+                draw,
+                (tx, ty, tx + tw, ty + 26),
+                4,
+                fill=(30, 32, 40),
+                outline=(60, 62, 80),
+            )
             draw.text((tx + 8, ty + 4), ent, fill=TEAL, font=tag_font)
             tx += tw + 8
 
@@ -164,14 +174,24 @@ def generate_video_thumbnail(video_path, timestamp_s, title, source, output_path
         tmp_path = tmp.name
 
     try:
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-ss", str(timestamp_s),
-            "-i", video_path,
-            "-vframes", "1",
-            "-s", f"{w}x{h}",
-            tmp_path,
-        ], capture_output=True, timeout=30, check=True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                str(timestamp_s),
+                "-i",
+                video_path,
+                "-vframes",
+                "1",
+                "-s",
+                f"{w}x{h}",
+                tmp_path,
+            ],
+            capture_output=True,
+            timeout=30,
+            check=True,
+        )
 
         frame = Image.open(tmp_path).convert("RGB")
     except Exception:
@@ -194,7 +214,9 @@ def generate_video_thumbnail(video_path, timestamp_s, title, source, output_path
     bbox = draw.textbbox((0, 0), source, font=badge_font)
     bw = bbox[2] - bbox[0] + 16
     draw.rectangle([w - bw - 20, h - 110, w - 20, h - 90], fill=(*source_color, 255))
-    draw.text((w - bw - 12, h - 108), source, fill=(255, 255, 255, 255), font=badge_font)
+    draw.text(
+        (w - bw - 12, h - 108), source, fill=(255, 255, 255, 255), font=badge_font
+    )
 
     title_font = get_font(24)
     if len(title) > 50:
@@ -252,12 +274,22 @@ def main():
 
             yt_path = os.path.join(OUTPUT_DIR, f"{slug}-yt.jpg")
             generate_video_thumbnail(
-                video_path, ts, clip.get("title", ""), clip.get("source", ""), yt_path, YOUTUBE_SIZE
+                video_path,
+                ts,
+                clip.get("title", ""),
+                clip.get("source", ""),
+                yt_path,
+                YOUTUBE_SIZE,
             )
 
             social_path = os.path.join(OUTPUT_DIR, f"{slug}-social.jpg")
             generate_video_thumbnail(
-                video_path, ts, clip.get("title", ""), clip.get("source", ""), social_path, SOCIAL_SIZE
+                video_path,
+                ts,
+                clip.get("title", ""),
+                clip.get("source", ""),
+                social_path,
+                SOCIAL_SIZE,
             )
 
             generated += 2

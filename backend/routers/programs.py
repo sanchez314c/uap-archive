@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 
 from backend.db import get_pool
 from backend.models import AssetBrief, ProgramBrief, ProgramDetail, ProgramListResponse
@@ -22,8 +22,10 @@ async def list_programs() -> ProgramListResponse:
     return ProgramListResponse(programs=programs, total=len(programs))
 
 
-@router.get("/{slug}", response_model=ProgramDetail, summary="Program detail with linked docs")
-async def get_program(slug: str) -> ProgramDetail:
+@router.get(
+    "/{slug}", response_model=ProgramDetail, summary="Program detail with linked docs"
+)
+async def get_program(slug: str = Path(..., max_length=100)) -> ProgramDetail:
     pool = get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow("SELECT * FROM program WHERE slug = $1", slug)
@@ -43,7 +45,8 @@ async def get_program(slug: str) -> ProgramDetail:
             ORDER BY date_estimated ASC NULLS LAST
             LIMIT 100
             """,
-            slug, row["name"],
+            slug,
+            row["name"],
         )
         linked_assets = [AssetBrief(**dict(r)) for r in linked_rows]
 

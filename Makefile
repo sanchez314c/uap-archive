@@ -1,6 +1,6 @@
 BACKEND_PORT ?= 47143
 
-.PHONY: catalog index-nara ocr chunk video-process transcribe embed companion sightings backend frontend all
+.PHONY: catalog index-nara ocr chunk video-process transcribe embed companion sightings thumbs gis distances backend frontend all
 
 catalog:
 	python3 scripts/01_catalog.py
@@ -29,10 +29,19 @@ companion:
 sightings:
 	python3 scripts/10_ingest_sightings.py
 
+thumbs:
+	python3 scripts/11_pdf_thumbnails.py
+
+gis:
+	bash scripts/12_import_gis_layers.sh
+
+distances:
+	python3 scripts/13_enrich_distances.py
+
 backend:
 	python3 -m uvicorn backend.main:app --host 0.0.0.0 --port $(BACKEND_PORT) --reload
 
 frontend:
 	cd web && npm run dev
 
-all: catalog index-nara ocr chunk video-process embed companion sightings
+all: catalog index-nara ocr chunk video-process embed companion sightings thumbs

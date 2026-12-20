@@ -10,17 +10,36 @@ import psycopg2
 DB_DSN = "host=localhost dbname=uap_archive user=postgres password=1234"
 
 MONTHS = {
-    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
-    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
-    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
-    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+    "january": 1,
+    "february": 2,
+    "march": 3,
+    "april": 4,
+    "may": 5,
+    "june": 6,
+    "july": 7,
+    "august": 8,
+    "september": 9,
+    "october": 10,
+    "november": 11,
+    "december": 12,
+    "jan": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "jun": 6,
+    "jul": 7,
+    "aug": 8,
+    "sep": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
 }
 
 # Pattern: Month_Year or Month-Year in path (e.g., September_2020, November_2023)
 MONTH_YEAR_RE = re.compile(
     r"(January|February|March|April|May|June|July|August|September|October|November|December)"
     r"[_\- ]?(19[4-9]\d|20[0-2]\d)",
-    re.IGNORECASE
+    re.IGNORECASE,
 )
 
 # Pattern: Year alone in path segments
@@ -31,7 +50,7 @@ YAML_DATE_RE = re.compile(r"generated_at:\s*\"(\d{4})-(\d{2})-(\d{2})")
 YAML_TITLE_DATE_RE = re.compile(
     r"(January|February|March|April|May|June|July|August|September|October|November|December)"
     r"\s+(19[4-9]\d|20[0-2]\d)",
-    re.IGNORECASE
+    re.IGNORECASE,
 )
 
 
@@ -103,7 +122,9 @@ def main():
     conn = psycopg2.connect(DB_DSN)
     cur = conn.cursor()
 
-    cur.execute("SELECT id, filename, original_path, asset_type FROM asset WHERE date_estimated IS NULL")
+    cur.execute(
+        "SELECT id, filename, original_path, asset_type FROM asset WHERE date_estimated IS NULL"
+    )
     rows = cur.fetchall()
     print(f"Processing {len(rows)} assets still without dates...")
 
@@ -128,7 +149,7 @@ def main():
         if len(batch) >= 500:
             cur.executemany(
                 "UPDATE asset SET date_estimated = %s, date_precision = %s WHERE id = %s",
-                batch
+                batch,
             )
             conn.commit()
             batch = []
@@ -136,7 +157,7 @@ def main():
     if batch:
         cur.executemany(
             "UPDATE asset SET date_estimated = %s, date_precision = %s WHERE id = %s",
-            batch
+            batch,
         )
         conn.commit()
 

@@ -15,7 +15,9 @@ from datetime import datetime
 import psycopg2
 import psycopg2.extras
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 
 SOURCE_WEIGHTS = {
     "CONGRESS": 2.0,
@@ -32,7 +34,9 @@ SOURCE_WEIGHTS = {
     "ARXIV": 1.1,
 }
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output")
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output"
+)
 
 
 def log(msg):
@@ -91,18 +95,20 @@ def main():
                     break
             text = best.strip() if best.strip() else text[:480] + "..."
 
-        excerpts.append({
-            "chunk_id": str(row["chunk_id"]),
-            "asset_id": str(row["asset_id"]),
-            "title": row["asset_title"] or row["filename"] or "Untitled",
-            "source": source,
-            "page": row["page_number"],
-            "entity_count": row["entity_count"],
-            "type_diversity": row["type_diversity"],
-            "key_entities": row["key_entities"] or [],
-            "score": round(score, 1),
-            "text": text,
-        })
+        excerpts.append(
+            {
+                "chunk_id": str(row["chunk_id"]),
+                "asset_id": str(row["asset_id"]),
+                "title": row["asset_title"] or row["filename"] or "Untitled",
+                "source": source,
+                "page": row["page_number"],
+                "entity_count": row["entity_count"],
+                "type_diversity": row["type_diversity"],
+                "key_entities": row["key_entities"] or [],
+                "score": round(score, 1),
+                "text": text,
+            }
+        )
 
     excerpts.sort(key=lambda x: x["score"], reverse=True)
 

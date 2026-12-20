@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
+import Link from "next/link";
 
 interface GlassCardProps {
   children: React.ReactNode;
@@ -10,8 +10,14 @@ interface GlassCardProps {
   hoverable?: boolean;
 }
 
-export default function GlassCard({ children, className = '', onClick, href, hoverable = true }: GlassCardProps) {
-  const cls = `${hoverable ? 'glass-card' : 'glass-card-static'} ${className}`;
+export default function GlassCard({
+  children,
+  className = "",
+  onClick,
+  href,
+  hoverable = true,
+}: GlassCardProps) {
+  const cls = `${hoverable ? "glass-card" : "glass-card-static"} ${className}`;
 
   if (href) {
     return (

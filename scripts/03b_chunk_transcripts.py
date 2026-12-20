@@ -7,7 +7,9 @@ from datetime import datetime
 
 import psycopg2
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 TOKENS_PER_CHUNK = 500
 OVERLAP_TOKENS = 50
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -44,11 +46,13 @@ def chunk_text(full_text):
 
         if current_tokens + s_tokens > TOKENS_PER_CHUNK and current:
             _, last_end, _ = current[-1]
-            chunks.append({
-                "char_start": current_start,
-                "char_end": last_end,
-                "text": " ".join(c[2] for c in current).strip(),
-            })
+            chunks.append(
+                {
+                    "char_start": current_start,
+                    "char_end": last_end,
+                    "text": " ".join(c[2] for c in current).strip(),
+                }
+            )
             ov = []
             ov_tokens = 0
             for c in reversed(current):
@@ -65,11 +69,13 @@ def chunk_text(full_text):
 
     if current:
         _, last_end, _ = current[-1]
-        chunks.append({
-            "char_start": current_start,
-            "char_end": last_end,
-            "text": " ".join(c[2] for c in current).strip(),
-        })
+        chunks.append(
+            {
+                "char_start": current_start,
+                "char_end": last_end,
+                "text": " ".join(c[2] for c in current).strip(),
+            }
+        )
 
     return chunks
 
@@ -88,10 +94,13 @@ def main():
 
     total_chunks = 0
     for i, asset_id in enumerate(video_ids, 1):
-        cur.execute("""
+        cur.execute(
+            """
             SELECT text FROM video_transcript
             WHERE asset_id = %s ORDER BY start_ms
-        """, (asset_id,))
+        """,
+            (asset_id,),
+        )
         segments = [r[0] for r in cur.fetchall() if r[0]]
         full_text = " ".join(segments).replace("\x00", "")
 
@@ -107,7 +116,14 @@ def main():
             cur.execute(
                 """INSERT INTO chunk (asset_id, chunk_index, text, char_start, char_end, token_count)
                 VALUES (%s, %s, %s, %s, %s, %s)""",
-                (asset_id, ci, clean_text, ch["char_start"], ch["char_end"], token_count)
+                (
+                    asset_id,
+                    ci,
+                    clean_text,
+                    ch["char_start"],
+                    ch["char_end"],
+                    token_count,
+                ),
             )
         conn.commit()
         total_chunks += len(chunks)

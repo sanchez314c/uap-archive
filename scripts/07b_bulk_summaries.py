@@ -3,7 +3,6 @@
 
 import os
 import re
-import sys
 
 import psycopg2
 
@@ -106,7 +105,7 @@ def generate_video_summary(conn, asset_id, filename, source_slug):
     # Get first 500 chars of transcript
     cur.execute(
         "SELECT string_agg(text, ' ' ORDER BY start_ms) FROM video_transcript WHERE asset_id = %s",
-        (asset_id,)
+        (asset_id,),
     )
     row = cur.fetchone()
     cur.close()
@@ -119,7 +118,7 @@ def generate_video_summary(conn, asset_id, filename, source_slug):
     if transcript_text and len(transcript_text) > 50:
         # Use first 150 chars of transcript as summary basis
         excerpt = transcript_text[:150].rsplit(" ", 1)[0]
-        return f"Video: {clean_name}. Transcript excerpt: \"{excerpt}...\" Source: {source_name}."
+        return f'Video: {clean_name}. Transcript excerpt: "{excerpt}..." Source: {source_name}.'
     elif clean_name:
         return f"Declassified UAP video: {clean_name}. Source: {source_name}."
     return None
@@ -188,13 +187,17 @@ def main():
         summary = None
 
         if asset_type == "markdown":
-            summary = generate_markdown_summary(asset_id, filename, original_path, source_slug)
+            summary = generate_markdown_summary(
+                asset_id, filename, original_path, source_slug
+            )
         elif asset_type == "video":
             summary = generate_video_summary(conn, asset_id, filename, source_slug)
         elif asset_type == "image":
             summary = generate_image_summary(filename, original_path, source_slug)
         else:
-            summary = generate_generic_summary(filename, original_path, source_slug, asset_type)
+            summary = generate_generic_summary(
+                filename, original_path, source_slug, asset_type
+            )
 
         if summary:
             batch.append((summary, asset_id))

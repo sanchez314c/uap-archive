@@ -14,9 +14,8 @@ READ-ONLY. Does not delete, move, or modify anything.
 
 import os
 import re
-import sys
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 # ── Config ──────────────────────────────────────────────────────────────
 COLLECTION_ROOT = Path("/home/user/RAID/Personal-Files/UAP-Files")
@@ -76,7 +75,9 @@ def classify_html(filepath: Path) -> dict:
     result["text_length"] = len(text)
 
     # Extract PDF links
-    pdf_links = re.findall(r'href=["\']([^"\']*\.pdf[^"\']*)["\']', content, re.IGNORECASE)
+    pdf_links = re.findall(
+        r'href=["\']([^"\']*\.pdf[^"\']*)["\']', content, re.IGNORECASE
+    )
     result["pdf_links"] = pdf_links
 
     if len(text) > 500:
@@ -191,7 +192,9 @@ def main():
         pdf_count = len(info["pdf_links"])
 
         print(f"  [{status}] {rel}")
-        print(f"    Size: {format_size(info['size'])}  |  Text: {info['text_length']} chars  |  Title: {title}")
+        print(
+            f"    Size: {format_size(info['size'])}  |  Text: {info['text_length']} chars  |  Title: {title}"
+        )
         if pdf_count:
             print(f"    PDF links found: {pdf_count}")
             for link in info["pdf_links"][:5]:
@@ -210,7 +213,9 @@ def main():
             rel = Path(sf["path"]).relative_to(COLLECTION_ROOT)
             header_info = ""
             if sf["ext"] == ".pdf":
-                header_info = f"  [{'VALID' if sf['valid_header'] else 'INVALID'} PDF header]"
+                header_info = (
+                    f"  [{'VALID' if sf['valid_header'] else 'INVALID'} PDF header]"
+                )
             print(f"  {format_size(sf['size']):>8s}  {rel}{header_info}")
     else:
         print("  None found.")
@@ -239,7 +244,7 @@ def main():
     # ── 5. Git Repos & node_modules ─────────────────────────────────────
     print("ANALYZING... Git repos and node_modules")
     git_repos, node_modules = find_git_and_nodemodules(COLLECTION_ROOT)
-    print(f"\n[5] GIT REPOS & NODE_MODULES")
+    print("\n[5] GIT REPOS & NODE_MODULES")
     print("-" * 50)
     print(f"  Git repositories ({len(git_repos)}):")
     if git_repos:
@@ -255,11 +260,7 @@ def main():
             rel = nm.relative_to(COLLECTION_ROOT)
             # Get size
             try:
-                size = sum(
-                    f.stat().st_size
-                    for f in nm.rglob("*")
-                    if f.is_file()
-                )
+                size = sum(f.stat().st_size for f in nm.rglob("*") if f.is_file())
                 print(f"    {rel}/  ({format_size(size)})")
             except Exception:
                 print(f"    {rel}/  (size unknown)")
@@ -273,7 +274,9 @@ def main():
     print("=" * 70)
     print(f"  Empty directories:     {len(empty_dirs)}")
     print(f"  HTML files:            {len(html_files)}")
-    legitimate = sum(1 for h in html_files if classify_html(h)["classification"] == "legitimate")
+    legitimate = sum(
+        1 for h in html_files if classify_html(h)["classification"] == "legitimate"
+    )
     print(f"    Legitimate:          {legitimate}")
     print(f"    Stubs/minimal:       {len(html_files) - legitimate}")
     print(f"  Small files (<1KB):    {len(small_files)}")

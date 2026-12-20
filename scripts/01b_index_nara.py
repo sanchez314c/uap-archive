@@ -8,18 +8,21 @@ Does NOT decompress anything — fast metadata-only scan.
 """
 
 import os
-import sys
 import time
 import zipfile
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 import psycopg2
 from psycopg2.extras import execute_values
 
 # ── Config ──────────────────────────────────────────────────────────────
-NARA_ROOT = Path("/home/user/RAID/Personal-Files/UAP-Files/government-sources/NARA")
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+NARA_ROOT = Path(
+    "/home/user/RAID/Personal-Files/UAP-Files/government-sources/NARA"
+)
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 BATCH_SIZE = 2000
 
 # ── DB Setup ────────────────────────────────────────────────────────────
@@ -76,7 +79,8 @@ def extract_nara_series(zip_path: str) -> str | None:
 
     # Split archives: 597821-images-1, 597821-pdfs-2 -> leading numeric portion
     import re
-    split_match = re.match(r'^(\d{5,})-', basename)
+
+    split_match = re.match(r"^(\d{5,})-", basename)
     if split_match:
         return split_match.group(1)
 
@@ -124,14 +128,16 @@ def index_zip(zip_path: Path, conn) -> tuple[int, dict[str, int], int]:
                 type_counts[ftype] += 1
                 total_uncompressed += info.file_size
 
-                entries.append((
-                    zip_str,
-                    info.filename,
-                    info.compress_size,
-                    info.file_size,
-                    ftype,
-                    series,
-                ))
+                entries.append(
+                    (
+                        zip_str,
+                        info.filename,
+                        info.compress_size,
+                        info.file_size,
+                        ftype,
+                        series,
+                    )
+                )
 
                 # Batch insert
                 if len(entries) >= BATCH_SIZE:
@@ -153,7 +159,11 @@ def index_zip(zip_path: Path, conn) -> tuple[int, dict[str, int], int]:
         print(f"  CORRUPTION DETECTED: {zip_path} — {type(e).__name__}: {e}")
         conn.rollback()
 
-    return len(type_counts) and sum(type_counts.values()) or 0, type_counts, total_uncompressed
+    return (
+        len(type_counts) and sum(type_counts.values()) or 0,
+        type_counts,
+        total_uncompressed,
+    )
 
 
 def format_size(size_bytes) -> str:
@@ -242,7 +252,9 @@ def main():
             ORDER BY COUNT(*) DESC
         """)
         for series, cnt, size in cur.fetchall():
-            print(f"  Series {series:15s}  {cnt:>10,} entries  ({format_size(size or 0)})")
+            print(
+                f"  Series {series:15s}  {cnt:>10,} entries  ({format_size(size or 0)})"
+            )
     print()
 
     if corrupted:

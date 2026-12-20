@@ -41,6 +41,8 @@ archive/
 
 # Logs
 *.log
+*.jsonl
+data/logs/
 /tmp/
 
 # NARA cache
@@ -48,4 +50,3 @@ archive/
 
 # Generated content pipeline output
 content_output/
-!.env.example

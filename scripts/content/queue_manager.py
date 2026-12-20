@@ -19,9 +19,21 @@ import sqlite3
 import sys
 from datetime import datetime
 
-QUEUE_DB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "content_queue.db")
-SOCIAL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "social")
-THUMB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "content_output", "thumbnails")
+QUEUE_DB = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "content_queue.db",
+)
+SOCIAL_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "social",
+)
+THUMB_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "content_output",
+    "thumbnails",
+)
 
 
 def log(msg):
@@ -97,22 +109,30 @@ def cmd_load(conn):
         if post.get("type") == "x_thread":
             thread_json = json.dumps(post.get("posts", []))
 
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO content_queue (platform, post_type, source_type, content,
                 thread_json, thumbnail_path, source_agency, score, metadata)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            "x",
-            post.get("type", "x_post"),
-            post.get("source_type"),
-            content,
-            thread_json,
-            thumb_path,
-            post.get("source"),
-            post.get("score"),
-            json.dumps({k: v for k, v in post.items()
-                       if k not in ("text", "posts", "thumbnail")}),
-        ))
+        """,
+            (
+                "x",
+                post.get("type", "x_post"),
+                post.get("source_type"),
+                content,
+                thread_json,
+                thumb_path,
+                post.get("source"),
+                post.get("score"),
+                json.dumps(
+                    {
+                        k: v
+                        for k, v in post.items()
+                        if k not in ("text", "posts", "thumbnail")
+                    }
+                ),
+            ),
+        )
         loaded += 1
 
     conn.commit()
@@ -131,19 +151,22 @@ def cmd_load(conn):
             if dupe:
                 continue
 
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO content_queue (platform, post_type, source_type, content,
                     source_agency, score, metadata)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                "youtube",
-                "video",
-                "video_clip",
-                content,
-                item.get("source"),
-                item.get("score"),
-                json.dumps(item),
-            ))
+            """,
+                (
+                    "youtube",
+                    "video",
+                    "video_clip",
+                    content,
+                    item.get("source"),
+                    item.get("score"),
+                    json.dumps(item),
+                ),
+            )
             yt_loaded += 1
         conn.commit()
 
@@ -172,14 +195,17 @@ def cmd_list(conn):
 
 def cmd_next(conn, n=1):
     """Get next N posts ready to publish."""
-    rows = conn.execute("""
+    rows = conn.execute(
+        """
         SELECT id, platform, post_type, content, thread_json,
                thumbnail_path, clip_path
         FROM content_queue
         WHERE status = 'pending'
         ORDER BY score DESC
         LIMIT ?
-    """, (n,)).fetchall()
+    """,
+        (n,),
+    ).fetchall()
 
     if not rows:
         log("Nothing in queue")
@@ -212,11 +238,14 @@ def cmd_next(conn, n=1):
 
 def cmd_done(conn, item_id, url=None):
     """Mark item as published."""
-    conn.execute("""
+    conn.execute(
+        """
         UPDATE content_queue
         SET status = 'published', published_at = datetime('now'), publish_url = ?
         WHERE id = ?
-    """, (url, item_id))
+    """,
+        (url, item_id),
+    )
     conn.commit()
     log(f"Marked #{item_id} as published")
 

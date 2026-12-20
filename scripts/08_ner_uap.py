@@ -16,13 +16,12 @@ import argparse
 import os
 import sys
 import uuid
-from datetime import datetime, date
+from datetime import datetime
 
 import psycopg2
 import psycopg2.extras
 import spacy
 from spacy.language import Language
-from spacy.pipeline import EntityRuler
 
 DB_DSN = os.environ.get(
     "DATABASE_URL",
@@ -30,24 +29,24 @@ DB_DSN = os.environ.get(
 )
 
 # Batch sizes
-FETCH_BATCH = 500      # rows fetched from DB at a time
-NLP_BATCH = 50         # docs fed to nlp.pipe() at a time
-INSERT_BATCH = 200     # rows per executemany call
-PROGRESS_EVERY = 100   # log line every N chunks
+FETCH_BATCH = 500  # rows fetched from DB at a time
+NLP_BATCH = 50  # docs fed to nlp.pipe() at a time
+INSERT_BATCH = 200  # rows per executemany call
+PROGRESS_EVERY = 100  # log line every N chunks
 
 # spaCy label → entity_type value (must match entity_entity_type_check constraint)
 SPACY_LABEL_MAP = {
-    "PERSON":   "person",
-    "ORG":      "organization",
-    "GPE":      "location",
-    "LOC":      "location",
-    "FAC":      "location",
-    "EVENT":    "event",
+    "PERSON": "person",
+    "ORG": "organization",
+    "GPE": "location",
+    "LOC": "location",
+    "FAC": "location",
+    "EVENT": "event",
     # Custom ruler labels
-    "UAP_PROGRAM":   "program",
+    "UAP_PROGRAM": "program",
     "UAP_PHENOMENON": "phenomenon",
-    "UAP_PERSON":    "person",
-    "UAP_PLACE":     "location",
+    "UAP_PERSON": "person",
+    "UAP_PLACE": "location",
 }
 
 # Custom EntityRuler patterns
@@ -108,7 +107,9 @@ def build_nlp() -> Language:
 def fetch_already_processed(conn) -> set:
     """Return set of chunk_ids that already have entity_mention rows."""
     cur = conn.cursor()
-    cur.execute("SELECT DISTINCT chunk_id FROM entity_mention WHERE chunk_id IS NOT NULL")
+    cur.execute(
+        "SELECT DISTINCT chunk_id FROM entity_mention WHERE chunk_id IS NOT NULL"
+    )
     ids = {row[0] for row in cur.fetchall()}
     cur.close()
     return ids
@@ -170,7 +171,9 @@ def upsert_entity(conn, name: str, entity_type: str, entity_cache: dict) -> uuid
     return eid
 
 
-def process_chunks(conn, nlp: Language, chunks: list[dict], entity_cache: dict) -> tuple[int, int]:
+def process_chunks(
+    conn, nlp: Language, chunks: list[dict], entity_cache: dict
+) -> tuple[int, int]:
     """
     Run NER on chunks, upsert entities, batch-insert mentions.
     Returns (mention_count, chunks_processed).
@@ -201,15 +204,17 @@ def process_chunks(conn, nlp: Language, chunks: list[dict], entity_cache: dict) 
 
                 eid = upsert_entity(conn, ent.text, entity_type, entity_cache)
 
-                mention_rows.append((
-                    eid,             # entity_id
-                    asset_id,        # asset_id
-                    chunk_id,        # chunk_id
-                    page_number,     # page_number
-                    ent.start_char,  # char_start
-                    ent.end_char,    # char_end
-                    1.0,             # confidence
-                ))
+                mention_rows.append(
+                    (
+                        eid,  # entity_id
+                        asset_id,  # asset_id
+                        chunk_id,  # chunk_id
+                        page_number,  # page_number
+                        ent.start_char,  # char_start
+                        ent.end_char,  # char_end
+                        1.0,  # confidence
+                    )
+                )
 
         if mention_rows:
             cur = conn.cursor()
@@ -240,7 +245,9 @@ def process_chunks(conn, nlp: Language, chunks: list[dict], entity_cache: dict) 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Run NER over UAP document chunks")
-    ap.add_argument("--limit", type=int, default=0, help="Max chunks to process (0=all)")
+    ap.add_argument(
+        "--limit", type=int, default=0, help="Max chunks to process (0=all)"
+    )
     args = ap.parse_args()
 
     log("ANALYZING... Connecting to database")

@@ -1,34 +1,34 @@
-'use client';
+"use client";
 
-import { useAppStore } from '@/lib/store';
+import { useAppStore } from "@/lib/store";
 
 const SOURCES = [
-  { slug: 'all', label: 'All Sources' },
-  { slug: 'fbi', label: 'FBI' },
-  { slug: 'cia', label: 'CIA' },
-  { slug: 'nsa', label: 'NSA' },
-  { slug: 'dod', label: 'Department of Defense' },
-  { slug: 'aaro', label: 'AARO' },
-  { slug: 'navy', label: 'US Navy' },
-  { slug: 'usaf', label: 'US Air Force' },
-  { slug: 'nara', label: 'National Archives' },
-  { slug: 'blue-book', label: 'Project Blue Book' },
-  { slug: 'dia', label: 'DIA' },
+  { slug: "all", label: "All Sources" },
+  { slug: "FBI", label: "FBI" },
+  { slug: "CIA", label: "CIA" },
+  { slug: "NSA", label: "NSA" },
+  { slug: "DOD", label: "Department of Defense" },
+  { slug: "AARO", label: "AARO" },
+  { slug: "NAVY", label: "US Navy" },
+  { slug: "USAF", label: "US Air Force" },
+  { slug: "NARA", label: "National Archives" },
+  { slug: "BLUE-BOOK", label: "Project Blue Book" },
+  { slug: "DIA", label: "DIA" },
 ];
 
 const DOCUMENT_TYPES = [
-  { value: 'document', label: 'Documents' },
-  { value: 'video', label: 'Videos' },
-  { value: 'image', label: 'Images' },
-  { value: 'audio', label: 'Audio' },
-  { value: 'report', label: 'Reports' },
+  { value: "pdf", label: "Documents" },
+  { value: "video", label: "Videos" },
+  { value: "image", label: "Images" },
+  { value: "data", label: "Data Files" },
+  { value: "markdown", label: "Text/Markdown" },
 ];
 
 const CLASSIFICATIONS = [
-  { value: 'unclassified', label: 'Unclassified' },
-  { value: 'declassified', label: 'Declassified' },
-  { value: 'fouo', label: 'FOUO' },
-  { value: 'confidential', label: 'Confidential' },
+  { value: "unclassified", label: "Unclassified" },
+  { value: "declassified", label: "Declassified" },
+  { value: "fouo", label: "FOUO" },
+  { value: "confidential", label: "Confidential" },
 ];
 
 interface FilterPanelProps {
@@ -44,9 +44,10 @@ export default function FilterPanel({
   onTypesChange,
   selectedClassifications,
   onClassificationsChange,
-  className = '',
+  className = "",
 }: FilterPanelProps) {
-  const { selectedSource, setSelectedSource, dateRange, setDateRange } = useAppStore();
+  const { selectedSource, setSelectedSource, dateRange, setDateRange } =
+    useAppStore();
 
   const toggleType = (type: string) => {
     if (selectedTypes.includes(type)) {
@@ -71,8 +72,10 @@ export default function FilterPanel({
           Source
         </h3>
         <select
-          value={selectedSource || 'all'}
-          onChange={(e) => setSelectedSource(e.target.value === 'all' ? null : e.target.value)}
+          value={selectedSource || "all"}
+          onChange={(e) =>
+            setSelectedSource(e.target.value === "all" ? null : e.target.value)
+          }
           className="glass-input text-sm"
         >
           {SOURCES.map((s) => (
@@ -90,17 +93,23 @@ export default function FilterPanel({
         <div className="flex gap-2">
           <input
             type="date"
-            value={dateRange[0]?.toISOString().split('T')[0] || ''}
+            value={dateRange[0]?.toISOString().split("T")[0] || ""}
             onChange={(e) =>
-              setDateRange([e.target.value ? new Date(e.target.value) : null, dateRange[1]])
+              setDateRange([
+                e.target.value ? new Date(e.target.value) : null,
+                dateRange[1],
+              ])
             }
             className="glass-input text-xs flex-1"
           />
           <input
             type="date"
-            value={dateRange[1]?.toISOString().split('T')[0] || ''}
+            value={dateRange[1]?.toISOString().split("T")[0] || ""}
             onChange={(e) =>
-              setDateRange([dateRange[0], e.target.value ? new Date(e.target.value) : null])
+              setDateRange([
+                dateRange[0],
+                e.target.value ? new Date(e.target.value) : null,
+              ])
             }
             className="glass-input text-xs flex-1"
           />
@@ -113,7 +122,10 @@ export default function FilterPanel({
         </h3>
         <div className="space-y-2">
           {DOCUMENT_TYPES.map((t) => (
-            <label key={t.value} className="flex items-center gap-2 cursor-pointer group">
+            <label
+              key={t.value}
+              className="flex items-center gap-2 cursor-pointer group"
+            >
               <input
                 type="checkbox"
                 checked={selectedTypes.includes(t.value)}
@@ -134,7 +146,10 @@ export default function FilterPanel({
         </h3>
         <div className="space-y-2">
           {CLASSIFICATIONS.map((c) => (
-            <label key={c.value} className="flex items-center gap-2 cursor-pointer group">
+            <label
+              key={c.value}
+              className="flex items-center gap-2 cursor-pointer group"
+            >
               <input
                 type="checkbox"
                 checked={selectedClassifications.includes(c.value)}

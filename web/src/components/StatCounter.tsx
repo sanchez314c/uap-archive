@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 interface StatCounterProps {
   value: number;
@@ -12,7 +12,14 @@ interface StatCounterProps {
   href?: string;
 }
 
-export default function StatCounter({ value, label, icon, suffix = '', duration = 2000, href }: StatCounterProps) {
+export default function StatCounter({
+  value,
+  label,
+  icon,
+  suffix = "",
+  duration = 2000,
+  href,
+}: StatCounterProps) {
   const [display, setDisplay] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const hasAnimated = useRef(false);
@@ -37,7 +44,7 @@ export default function StatCounter({ value, label, icon, suffix = '', duration 
           requestAnimationFrame(animate);
         }
       },
-      { threshold: 0.3 }
+      { threshold: 0.3 },
     );
 
     if (ref.current) observer.observe(ref.current);
@@ -47,10 +54,16 @@ export default function StatCounter({ value, label, icon, suffix = '', duration 
   const formatted = display.toLocaleString();
 
   const content = (
-    <div ref={ref} className={`flex flex-col items-center gap-2 animate-count ${href ? 'cursor-pointer group' : ''}`}>
-      <div className="text-[var(--accent-teal)] mb-1 group-hover:scale-110 transition-transform">{icon}</div>
+    <div
+      ref={ref}
+      className={`flex flex-col items-center gap-2 animate-count ${href ? "cursor-pointer group" : ""}`}
+    >
+      <div className="text-[var(--accent-teal)] mb-1 group-hover:scale-110 transition-transform">
+        {icon}
+      </div>
       <div className="text-3xl font-bold text-[var(--text-heading)] tabular-nums group-hover:text-[var(--accent-teal)] transition-colors">
-        {formatted}{suffix}
+        {formatted}
+        {suffix}
       </div>
       <div className="text-sm text-[var(--text-secondary)] uppercase tracking-wider group-hover:text-[var(--text-primary)] transition-colors">
         {label}

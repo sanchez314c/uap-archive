@@ -12,6 +12,7 @@ def _parse_date(s: str | None) -> date | None:
         return None
     return date.fromisoformat(s)
 
+
 PROGRAMS = [
     {
         "slug": "sign",
@@ -97,7 +98,9 @@ PROGRAMS = [
 
 
 async def seed_programs():
-    db_url = os.environ.get("DATABASE_URL", "postgresql://postgres@localhost:5432/uap_archive")
+    db_url = os.environ.get(
+        "DATABASE_URL", "postgresql://postgres@localhost:5432/uap_archive"
+    )
     conn = await asyncpg.connect(db_url)
 
     try:
@@ -136,12 +139,14 @@ async def seed_programs():
         ]
         for pred, succ in succession:
             succ_id = await conn.fetchval(
-                "SELECT id FROM program WHERE slug = $1", succ,
+                "SELECT id FROM program WHERE slug = $1",
+                succ,
             )
             if succ_id:
                 await conn.execute(
                     "UPDATE program SET successor_id = $1 WHERE slug = $2",
-                    succ_id, pred,
+                    succ_id,
+                    pred,
                 )
 
         count = await conn.fetchval("SELECT count(*) FROM program")

@@ -11,21 +11,31 @@ Downloads are saved alongside the source HTML file.
 
 import os
 import re
-import sys
 import time
 from pathlib import Path
-from urllib.parse import urljoin, urlparse, unquote
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 
 # ── Config ──────────────────────────────────────────────────────────────
 COLLECTION_ROOT = Path("/home/user/RAID/Personal-Files/UAP-Files")
-DOWNLOAD_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv", ".txt"}
+DOWNLOAD_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".csv",
+    ".txt",
+}
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 REQUEST_TIMEOUT = 30
 RETRY_DELAY = 2
 
 # ── Helpers ─────────────────────────────────────────────────────────────
+
 
 def format_size(size_bytes: int) -> str:
     for unit in ("B", "KB", "MB", "GB"):
@@ -82,11 +92,13 @@ def extract_urls(html_content: str, base_url: str | None = None) -> list[dict]:
                 continue
             seen.add(url)
 
-            urls.append({
-                "url": url,
-                "extension": ext,
-                "filename": Path(path).name or f"download{ext}",
-            })
+            urls.append(
+                {
+                    "url": url,
+                    "extension": ext,
+                    "filename": Path(path).name or f"download{ext}",
+                }
+            )
 
     return urls
 
@@ -94,17 +106,27 @@ def extract_urls(html_content: str, base_url: str | None = None) -> list[dict]:
 def infer_base_url(html_content: str) -> str | None:
     """Try to extract a base URL from the HTML content."""
     # Check for <base href="...">
-    base_match = re.search(r'<base\s+href=["\']([^"\']+)["\']', html_content, re.IGNORECASE)
+    base_match = re.search(
+        r'<base\s+href=["\']([^"\']+)["\']', html_content, re.IGNORECASE
+    )
     if base_match:
         return base_match.group(1)
 
     # Check for canonical URL
-    canon_match = re.search(r'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)["\']', html_content, re.IGNORECASE)
+    canon_match = re.search(
+        r'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)["\']',
+        html_content,
+        re.IGNORECASE,
+    )
     if canon_match:
         return canon_match.group(1)
 
     # Check for og:url
-    og_match = re.search(r'<meta\s+property=["\']og:url["\']\s+content=["\']([^"\']+)["\']', html_content, re.IGNORECASE)
+    og_match = re.search(
+        r'<meta\s+property=["\']og:url["\']\s+content=["\']([^"\']+)["\']',
+        html_content,
+        re.IGNORECASE,
+    )
     if og_match:
         return og_match.group(1)
 
@@ -123,7 +145,7 @@ def download_asset(url: str, save_dir: Path, filename: str) -> dict:
     }
 
     # Sanitize filename
-    safe_name = re.sub(r'[^\w\-.]', '_', filename)
+    safe_name = re.sub(r"[^\w\-.]", "_", filename)
     if not safe_name:
         safe_name = "download.pdf"
     save_path = save_dir / safe_name
@@ -142,7 +164,13 @@ def download_asset(url: str, save_dir: Path, filename: str) -> dict:
     }
 
     try:
-        resp = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT, stream=True, allow_redirects=True)
+        resp = requests.get(
+            url,
+            headers=headers,
+            timeout=REQUEST_TIMEOUT,
+            stream=True,
+            allow_redirects=True,
+        )
 
         if resp.status_code == 200:
             content_type = resp.headers.get("content-type", "").lower()
@@ -232,11 +260,13 @@ def main():
         urls = extract_urls(content, base_url)
 
         if not urls:
-            print(f"  No downloadable asset URLs found")
+            print("  No downloadable asset URLs found")
             print()
             continue
 
-        print(f"  Found {len(urls)} asset URL(s)  (base: {base_url or 'none detected'})")
+        print(
+            f"  Found {len(urls)} asset URL(s)  (base: {base_url or 'none detected'})"
+        )
         total_urls += len(urls)
 
         save_dir = html_path.parent
@@ -255,7 +285,9 @@ def main():
             }.get(result["status"], "?")
 
             size_str = format_size(result["size"]) if result["size"] else ""
-            print(f"  [{status_icon}] {result['status']:20s}  {url_info['url'][:80]}  {size_str}")
+            print(
+                f"  [{status_icon}] {result['status']:20s}  {url_info['url'][:80]}  {size_str}"
+            )
 
             if result["status"] == "downloaded":
                 total_downloaded += 1

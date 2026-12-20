@@ -11,19 +11,19 @@ import hashlib
 import json
 import os
 import subprocess
-import sys
 import time
 from collections import defaultdict
 from pathlib import Path
 
 import psycopg2
-from psycopg2.extras import execute_values
 
 # ============================================================
 # CONFIG
 # ============================================================
 COLLECTION_ROOT = "/home/user/RAID/Personal-Files/UAP-Files/"
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 LARGE_ZIP_THRESHOLD = 1 * 1024 * 1024 * 1024  # 1GB - use partial hash above this
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "env"}
@@ -225,8 +225,10 @@ def get_video_duration(filepath: str) -> int | None:
         result = subprocess.run(
             [
                 "ffprobe",
-                "-v", "quiet",
-                "-print_format", "json",
+                "-v",
+                "quiet",
+                "-print_format",
+                "json",
                 "-show_format",
                 filepath,
             ],
@@ -237,7 +239,12 @@ def get_video_duration(filepath: str) -> int | None:
         data = json.loads(result.stdout)
         duration = float(data.get("format", {}).get("duration", 0))
         return int(duration) if duration > 0 else None
-    except (subprocess.TimeoutExpired, subprocess.SubprocessError, json.JSONDecodeError, ValueError):
+    except (
+        subprocess.TimeoutExpired,
+        subprocess.SubprocessError,
+        json.JSONDecodeError,
+        ValueError,
+    ):
         pass
     return None
 
@@ -294,7 +301,7 @@ def catalog():
         "by_type": defaultdict(int),
         "by_source": defaultdict(int),
         "duplicates": [],  # (sha256, [paths])
-        "stubs": [],       # paths under 1KB
+        "stubs": [],  # paths under 1KB
         "partial_hashes": 0,
         "total_bytes": 0,
     }
@@ -328,7 +335,7 @@ def catalog():
             rate = (i + 1) / elapsed if elapsed > 0 else 0
             remaining = (len(all_files) - i - 1) / rate if rate > 0 else 0
             print(
-                f"  [{i+1}/{len(all_files)}] "
+                f"  [{i + 1}/{len(all_files)}] "
                 f"{rate:.1f} files/sec, "
                 f"~{remaining:.0f}s remaining, "
                 f"{stats['inserted']} inserted, "
@@ -391,24 +398,26 @@ def catalog():
 
         source_id = source_ids.get(source_slug)
 
-        batch.append((
-            fpath,                          # original_path
-            os.path.basename(fpath),        # filename
-            file_hash,                      # file_sha256
-            source_id,                      # source_id
-            source_slug,                    # source_slug
-            asset_type,                     # asset_type
-            file_size,                      # file_size_bytes
-            page_count,                     # page_count
-            duration_seconds,               # duration_seconds
-            ocr_status,                     # ocr_status
-            processing_status,              # processing_status
-            json.dumps(metadata) if metadata else "{}",  # metadata
-        ))
+        batch.append(
+            (
+                fpath,  # original_path
+                os.path.basename(fpath),  # filename
+                file_hash,  # file_sha256
+                source_id,  # source_id
+                source_slug,  # source_slug
+                asset_type,  # asset_type
+                file_size,  # file_size_bytes
+                page_count,  # page_count
+                duration_seconds,  # duration_seconds
+                ocr_status,  # ocr_status
+                processing_status,  # processing_status
+                json.dumps(metadata) if metadata else "{}",  # metadata
+            )
+        )
 
         # Flush batch
         if len(batch) >= batch_size:
-            inserted = flush_batch(cur, conn, batch, stats)
+            flush_batch(cur, conn, batch, stats)
             batch = []
 
     # Final flush
@@ -450,11 +459,11 @@ def catalog():
     print(f"Total size:              {stats['total_bytes'] / (1024**3):.2f} GB")
     print(f"Time:                    {elapsed:.1f}s")
 
-    print(f"\n--- BY TYPE ---")
+    print("\n--- BY TYPE ---")
     for t, c in sorted(stats["by_type"].items(), key=lambda x: -x[1]):
         print(f"  {t:12s}  {c}")
 
-    print(f"\n--- BY SOURCE ---")
+    print("\n--- BY SOURCE ---")
     for s, c in sorted(stats["by_source"].items(), key=lambda x: -x[1]):
         print(f"  {s:18s}  {c}")
 
@@ -474,7 +483,7 @@ def catalog():
         print(f"  ... and {len(stats['stubs']) - 20} more stubs")
 
     conn.close()
-    print(f"\nEND OF LINE.")
+    print("\nEND OF LINE.")
 
 
 def flush_batch(cur, conn, batch: list, stats: dict) -> int:
@@ -482,7 +491,8 @@ def flush_batch(cur, conn, batch: list, stats: dict) -> int:
     inserted = 0
     for row in batch:
         try:
-            cur.execute("""
+            cur.execute(
+                """
                 INSERT INTO asset (
                     original_path, filename, file_sha256,
                     source_id, source_slug, asset_type,
@@ -490,7 +500,9 @@ def flush_batch(cur, conn, batch: list, stats: dict) -> int:
                     ocr_status, processing_status, metadata
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
                 ON CONFLICT (file_sha256) DO NOTHING
-            """, row)
+            """,
+                row,
+            )
             if cur.rowcount > 0:
                 inserted += 1
                 stats["inserted"] += 1

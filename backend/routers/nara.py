@@ -11,11 +11,15 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import Path as FastPath
 
 from backend.config import settings
 from backend.db import get_pool
 from backend.models import (
-    NaraEntryListResponse, NaraSeriesBrief, NaraSeriesListResponse, NaraZipEntry,
+    NaraEntryListResponse,
+    NaraSeriesBrief,
+    NaraSeriesListResponse,
+    NaraZipEntry,
 )
 from backend.services.file_server import serve_file_with_range
 
@@ -46,11 +50,15 @@ def _cleanup_stale_cache() -> None:
             f.unlink(missing_ok=True)
 
 
-@router.get("/images", response_model=NaraEntryListResponse, summary="Browse all NARA images")
+@router.get(
+    "/images", response_model=NaraEntryListResponse, summary="Browse all NARA images"
+)
 async def list_nara_images(
     page: int = Query(1, ge=1),
     per_page: int = Query(60, ge=1, le=200),
-    series: Optional[str] = Query(None, description="Filter by NARA series"),
+    series: Optional[str] = Query(
+        None, max_length=200, description="Filter by NARA series"
+    ),
 ) -> NaraEntryListResponse:
     """Paginated browse of all image entries in NARA ZIP archives."""
     pool = get_pool()
@@ -92,10 +100,14 @@ async def list_nara_images(
     items = [NaraZipEntry(**dict(r)) for r in rows]
     pages = math.ceil(total / per_page) if total else 0
 
-    return NaraEntryListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
+    return NaraEntryListResponse(
+        items=items, total=total, page=page, per_page=per_page, pages=pages
+    )
 
 
-@router.get("/series", response_model=NaraSeriesListResponse, summary="List NARA series")
+@router.get(
+    "/series", response_model=NaraSeriesListResponse, summary="List NARA series"
+)
 async def list_nara_series() -> NaraSeriesListResponse:
     pool = get_pool()
     rows = await pool.fetch("""
@@ -109,9 +121,13 @@ async def list_nara_series() -> NaraSeriesListResponse:
     return NaraSeriesListResponse(series=series, total=len(series))
 
 
-@router.get("/series/{series_id}", response_model=NaraEntryListResponse, summary="Entries for a NARA series")
+@router.get(
+    "/series/{series_id}",
+    response_model=NaraEntryListResponse,
+    summary="Entries for a NARA series",
+)
 async def get_nara_series(
-    series_id: str,
+    series_id: str = FastPath(..., max_length=200),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ) -> NaraEntryListResponse:
@@ -120,7 +136,8 @@ async def get_nara_series(
 
     async with pool.acquire() as conn:
         total = await conn.fetchval(
-            "SELECT count(*) FROM nara_zip_entry WHERE nara_series = $1", series_id,
+            "SELECT count(*) FROM nara_zip_entry WHERE nara_series = $1",
+            series_id,
         )
         rows = await conn.fetch(
             """
@@ -131,16 +148,22 @@ async def get_nara_series(
             ORDER BY entry_path
             LIMIT $2 OFFSET $3
             """,
-            series_id, per_page, offset,
+            series_id,
+            per_page,
+            offset,
         )
 
     items = [NaraZipEntry(**dict(r)) for r in rows]
     pages = math.ceil(total / per_page) if total else 0
 
-    return NaraEntryListResponse(items=items, total=total, page=page, per_page=per_page, pages=pages)
+    return NaraEntryListResponse(
+        items=items, total=total, page=page, per_page=per_page, pages=pages
+    )
 
 
-@router.get("/extract/{entry_id}", summary="Extract and serve a single file from a NARA ZIP")
+@router.get(
+    "/extract/{entry_id}", summary="Extract and serve a single file from a NARA ZIP"
+)
 async def extract_nara_entry(entry_id: uuid.UUID, request: Request):
     """Extract a file from a NARA ZIP archive on-demand, caching for subsequent requests."""
     pool = get_pool()
@@ -160,17 +183,28 @@ async def extract_nara_entry(entry_id: uuid.UUID, request: Request):
     cached = _cache_path(str(entry_id), os.path.basename(entry_path))
     if cached.exists():
         return await serve_file_with_range(
-            request, str(cached), filename=os.path.basename(entry_path), inline=True,
+            request,
+            str(cached),
+            filename=os.path.basename(entry_path),
+            inline=True,
         )
 
     # Extract from ZIP
     if not os.path.isfile(zip_path):
         raise HTTPException(status_code=404, detail="ZIP archive not found on disk")
 
+    # Max extractable file size: 200MB (prevents zip bomb attacks)
+    _MAX_EXTRACT_SIZE = 200 * 1024 * 1024
+
     try:
         with zipfile.ZipFile(zip_path, "r") as zf:
             if entry_path not in zf.namelist():
-                raise HTTPException(status_code=404, detail="Entry not found in ZIP archive")
+                raise HTTPException(
+                    status_code=404, detail="Entry not found in ZIP archive"
+                )
+            info = zf.getinfo(entry_path)
+            if info.file_size > _MAX_EXTRACT_SIZE:
+                raise HTTPException(status_code=413, detail="File too large to extract")
             data = zf.read(entry_path)
     except zipfile.BadZipFile:
         raise HTTPException(status_code=500, detail="Corrupted ZIP archive")
@@ -182,5 +216,8 @@ async def extract_nara_entry(entry_id: uuid.UUID, request: Request):
     _cleanup_stale_cache()
 
     return await serve_file_with_range(
-        request, str(cached), filename=os.path.basename(entry_path), inline=True,
+        request,
+        str(cached),
+        filename=os.path.basename(entry_path),
+        inline=True,
     )

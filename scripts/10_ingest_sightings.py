@@ -13,19 +13,27 @@ Idempotent: clears existing records for each source before re-importing.
 import argparse
 import csv
 import json
+import os
 import re
-import sys
 from datetime import datetime
 from pathlib import Path
 
 import psycopg2
 from psycopg2.extras import execute_values
 
-DB_DSN = os.environ.get("DATABASE_URL", "host=localhost dbname=uap_archive user=postgres")
+DB_DSN = os.environ.get(
+    "DATABASE_URL", "host=localhost dbname=uap_archive user=postgres"
+)
 
 UAP_ROOT = Path("/home/user/RAID/Personal-Files/UAP-Files")
-NUFORC_JSON = UAP_ROOT / "government-sources/Deep-Discovery/archive-state/state-level/NUFORC-sightings-database-147890.json"
-GEIPAN_ARCGIS = UAP_ROOT / "government-sources/International/France-GEIPAN/csv/ArcGIS_GEIPAN_full_5356.csv"
+NUFORC_JSON = (
+    UAP_ROOT
+    / "government-sources/Deep-Discovery/archive-state/state-level/NUFORC-sightings-database-147890.json"
+)
+GEIPAN_ARCGIS = (
+    UAP_ROOT
+    / "government-sources/International/France-GEIPAN/csv/ArcGIS_GEIPAN_full_5356.csv"
+)
 
 BATCH_SIZE = 2000
 
@@ -39,19 +47,57 @@ def log(msg):
 # US STATE ABBREVIATION -> FULL NAME (for metadata)
 # ============================================================
 US_STATES = {
-    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas",
-    "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware",
-    "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho",
-    "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
-    "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland",
-    "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi",
-    "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
-    "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York",
-    "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
-    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
-    "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah",
-    "VT": "Vermont", "VA": "Virginia", "WA": "Washington", "WV": "West Virginia",
-    "WI": "Wisconsin", "WY": "Wyoming", "DC": "District of Columbia",
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
+    "DC": "District of Columbia",
 }
 
 
@@ -60,7 +106,9 @@ def parse_nuforc_date(date_str):
     if not date_str:
         return None
     # Strip timezone label
-    cleaned = re.sub(r'\s+(Local|Pacific|Eastern|Central|Mountain|UTC|GMT).*$', '', date_str.strip())
+    cleaned = re.sub(
+        r"\s+(Local|Pacific|Eastern|Central|Mountain|UTC|GMT).*$", "", date_str.strip()
+    )
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"]:
         try:
             return datetime.strptime(cleaned, fmt).date()
@@ -132,22 +180,24 @@ def ingest_nuforc(conn):
             if observers:
                 metadata["observers"] = observers
 
-            rows.append((
-                "NUFORC",       # source
-                date_occurred,  # date_occurred
-                date_reported,  # date_reported
-                city,           # city
-                state,          # state
-                country or "US",  # country (NUFORC is primarily US)
-                None,           # latitude (no coords in NUFORC data)
-                None,           # longitude
-                shape,          # shape
-                duration_text,  # duration_text
-                None,           # duration_seconds
-                summary,        # summary
-                None,           # classification
-                json.dumps(metadata),  # metadata
-            ))
+            rows.append(
+                (
+                    "NUFORC",  # source
+                    date_occurred,  # date_occurred
+                    date_reported,  # date_reported
+                    city,  # city
+                    state,  # state
+                    country or "US",  # country (NUFORC is primarily US)
+                    None,  # latitude (no coords in NUFORC data)
+                    None,  # longitude
+                    shape,  # shape
+                    duration_text,  # duration_text
+                    None,  # duration_seconds
+                    summary,  # summary
+                    None,  # classification
+                    json.dumps(metadata),  # metadata
+                )
+            )
         except Exception:
             parse_errors += 1
 
@@ -158,7 +208,7 @@ def ingest_nuforc(conn):
     log(f"Inserting {len(rows)} NUFORC sightings...")
     inserted = 0
     for i in range(0, len(rows), BATCH_SIZE):
-        batch = rows[i:i + BATCH_SIZE]
+        batch = rows[i : i + BATCH_SIZE]
         execute_values(
             cur,
             """
@@ -249,8 +299,12 @@ def ingest_geipan(conn):
 
                 location_name = (rec.get("NOM") or "").strip()
                 zone = (rec.get("ZONE") or "").strip()
-                classification = (rec.get("N8_CLASSES") or rec.get("N5_CLASSES") or "").strip() or None
-                summary = (rec.get("RESUME_WEB") or rec.get("RESUME") or "").strip() or None
+                classification = (
+                    rec.get("N8_CLASSES") or rec.get("N5_CLASSES") or ""
+                ).strip() or None
+                summary = (
+                    rec.get("RESUME_WEB") or rec.get("RESUME") or ""
+                ).strip() or None
                 dossier = (rec.get("NOMDOSSIER") or "").strip()
                 url = (rec.get("URL") or "").strip()
                 num_etude = (rec.get("NUM_ETUDE") or "").strip()
@@ -272,22 +326,24 @@ def ingest_geipan(conn):
                 if geo and geo.lower() not in ("france", ""):
                     country = geo[:50]
 
-                rows.append((
-                    "GEIPAN",       # source
-                    date_occurred,  # date_occurred
-                    None,           # date_reported
-                    location_name or zone,  # city
-                    zone if zone != location_name else None,  # state/region
-                    country,        # country
-                    lat,            # latitude
-                    lng,            # longitude
-                    None,           # shape (not in GEIPAN data)
-                    None,           # duration_text
-                    None,           # duration_seconds
-                    summary,        # summary
-                    classification, # classification (A/B/C/D/D1)
-                    json.dumps(metadata),  # metadata
-                ))
+                rows.append(
+                    (
+                        "GEIPAN",  # source
+                        date_occurred,  # date_occurred
+                        None,  # date_reported
+                        location_name or zone,  # city
+                        zone if zone != location_name else None,  # state/region
+                        country,  # country
+                        lat,  # latitude
+                        lng,  # longitude
+                        None,  # shape (not in GEIPAN data)
+                        None,  # duration_text
+                        None,  # duration_seconds
+                        summary,  # summary
+                        classification,  # classification (A/B/C/D/D1)
+                        json.dumps(metadata),  # metadata
+                    )
+                )
             except Exception:
                 parse_errors += 1
 
@@ -298,7 +354,7 @@ def ingest_geipan(conn):
     log(f"Inserting {len(rows)} GEIPAN sightings...")
     inserted = 0
     for i in range(0, len(rows), BATCH_SIZE):
-        batch = rows[i:i + BATCH_SIZE]
+        batch = rows[i : i + BATCH_SIZE]
         execute_values(
             cur,
             """
@@ -315,7 +371,9 @@ def ingest_geipan(conn):
     conn.commit()
     cur.close()
 
-    log(f"GEIPAN: {inserted} sightings imported ({sum(1 for r in rows if r[6] is not None)} with coordinates)")
+    log(
+        f"GEIPAN: {inserted} sightings imported ({sum(1 for r in rows if r[6] is not None)} with coordinates)"
+    )
     return inserted
 
 
@@ -340,14 +398,16 @@ def main():
 
     # Final stats
     cur = conn.cursor()
-    cur.execute("SELECT source, count(*) FROM sighting GROUP BY source ORDER BY count(*) DESC")
+    cur.execute(
+        "SELECT source, count(*) FROM sighting GROUP BY source ORDER BY count(*) DESC"
+    )
     stats = cur.fetchall()
     cur.execute("SELECT count(*) FROM sighting WHERE latitude IS NOT NULL")
     geo_count = cur.fetchone()[0]
     cur.close()
 
     log("=" * 50)
-    log(f"IMPORT COMPLETE")
+    log("IMPORT COMPLETE")
     log(f"  NUFORC: {nuforc_count:,}")
     log(f"  GEIPAN: {geipan_count:,}")
     log(f"  Total:  {total:,}")

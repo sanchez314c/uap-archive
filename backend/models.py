@@ -6,13 +6,21 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _BaseModel(BaseModel):
+    """Base for all models. Ignore extra fields from DB rows (e.g. internal paths)."""
+
+    model_config = ConfigDict(extra="ignore")
 
 
 # -- Pagination --
 
-class PaginatedResponse(BaseModel):
+
+class PaginatedResponse(_BaseModel):
     """Base for all paginated responses."""
+
     total: int
     page: int
     per_page: int
@@ -21,7 +29,8 @@ class PaginatedResponse(BaseModel):
 
 # -- Health --
 
-class HealthResponse(BaseModel):
+
+class HealthResponse(_BaseModel):
     status: str
     db: str
     qdrant: str
@@ -29,7 +38,8 @@ class HealthResponse(BaseModel):
 
 # -- Stats --
 
-class StatsResponse(BaseModel):
+
+class StatsResponse(_BaseModel):
     total_assets: int
     total_pdfs: int
     total_videos: int
@@ -47,7 +57,8 @@ class StatsResponse(BaseModel):
 
 # -- Asset --
 
-class AssetBrief(BaseModel):
+
+class AssetBrief(_BaseModel):
     id: uuid.UUID
     filename: str
     title: str | None = None
@@ -66,8 +77,6 @@ class AssetBrief(BaseModel):
 
 
 class AssetDetail(AssetBrief):
-    original_path: str
-    canonical_path: str | None = None
     file_sha256: str
     source_id: uuid.UUID | None = None
     width: int | None = None
@@ -85,7 +94,8 @@ class AssetListResponse(PaginatedResponse):
 
 # -- Chunk --
 
-class ChunkBrief(BaseModel):
+
+class ChunkBrief(_BaseModel):
     id: uuid.UUID
     asset_id: uuid.UUID | None = None
     chunk_index: int
@@ -96,7 +106,8 @@ class ChunkBrief(BaseModel):
 
 # -- Search --
 
-class SearchChunkResult(BaseModel):
+
+class SearchChunkResult(_BaseModel):
     chunk_id: uuid.UUID | None = None
     asset_id: uuid.UUID | None = None
     asset_title: str | None = None
@@ -108,7 +119,7 @@ class SearchChunkResult(BaseModel):
     score: float = 0.0
 
 
-class SearchResponse(BaseModel):
+class SearchResponse(_BaseModel):
     results: list[SearchChunkResult]
     total: int
     mode: str
@@ -117,7 +128,8 @@ class SearchResponse(BaseModel):
 
 # -- Source --
 
-class SourceBrief(BaseModel):
+
+class SourceBrief(_BaseModel):
     id: uuid.UUID
     slug: str
     name: str
@@ -131,14 +143,15 @@ class SourceDetail(SourceBrief):
     assets: AssetListResponse | None = None
 
 
-class SourceListResponse(BaseModel):
+class SourceListResponse(_BaseModel):
     sources: list[SourceBrief]
     total: int
 
 
 # -- Video --
 
-class VideoBrief(BaseModel):
+
+class VideoBrief(_BaseModel):
     id: uuid.UUID
     filename: str
     title: str | None = None
@@ -149,7 +162,7 @@ class VideoBrief(BaseModel):
     summary: str | None = None
 
 
-class TranscriptSegment(BaseModel):
+class TranscriptSegment(_BaseModel):
     id: uuid.UUID
     start_ms: int
     end_ms: int
@@ -158,7 +171,6 @@ class TranscriptSegment(BaseModel):
 
 
 class VideoDetail(VideoBrief):
-    original_path: str
     width: int | None = None
     height: int | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -171,7 +183,8 @@ class VideoListResponse(PaginatedResponse):
 
 # -- Timeline --
 
-class TimelineEvent(BaseModel):
+
+class TimelineEvent(_BaseModel):
     id: uuid.UUID
     event_date: date
     event_type: str  # "asset" or "program_start" or "program_end"
@@ -188,7 +201,8 @@ class TimelineResponse(PaginatedResponse):
 
 # -- Sighting --
 
-class SightingBrief(BaseModel):
+
+class SightingBrief(_BaseModel):
     id: uuid.UUID
     source: str
     date_occurred: date | None = None
@@ -207,30 +221,31 @@ class SightingListResponse(PaginatedResponse):
     items: list[SightingBrief]
 
 
-class HeatmapPoint(BaseModel):
+class HeatmapPoint(_BaseModel):
     lat: float
     lng: float
     count: int
 
 
-class HeatmapResponse(BaseModel):
+class HeatmapResponse(_BaseModel):
     points: list[HeatmapPoint]
     total_sightings: int
 
 
-class ShapeCount(BaseModel):
+class ShapeCount(_BaseModel):
     shape: str
     count: int
 
 
-class ShapeListResponse(BaseModel):
+class ShapeListResponse(_BaseModel):
     shapes: list[ShapeCount]
     total: int
 
 
 # -- Program --
 
-class ProgramBrief(BaseModel):
+
+class ProgramBrief(_BaseModel):
     id: uuid.UUID
     slug: str
     name: str
@@ -250,14 +265,15 @@ class ProgramDetail(ProgramBrief):
     linked_assets: list[AssetBrief] = Field(default_factory=list)
 
 
-class ProgramListResponse(BaseModel):
+class ProgramListResponse(_BaseModel):
     programs: list[ProgramBrief]
     total: int
 
 
 # -- Entity --
 
-class EntityBrief(BaseModel):
+
+class EntityBrief(_BaseModel):
     id: uuid.UUID
     name: str
     canonical_name: str | None = None
@@ -272,7 +288,7 @@ class EntityDetail(EntityBrief):
     related_entities: list[EntityBrief] = Field(default_factory=list)
 
 
-class EntityMention(BaseModel):
+class EntityMention(_BaseModel):
     id: uuid.UUID
     asset_id: uuid.UUID
     asset_title: str | None = None
@@ -286,19 +302,20 @@ class EntityListResponse(PaginatedResponse):
 
 # -- NARA --
 
-class NaraSeriesBrief(BaseModel):
+
+class NaraSeriesBrief(_BaseModel):
     nara_series: str
     entry_count: int
 
 
-class NaraSeriesListResponse(BaseModel):
+class NaraSeriesListResponse(_BaseModel):
     series: list[NaraSeriesBrief]
     total: int
 
 
-class NaraZipEntry(BaseModel):
+class NaraZipEntry(_BaseModel):
     id: uuid.UUID
-    zip_path: str
+    zip_path: str | None = None
     entry_path: str
     compressed_size: int | None = None
     uncompressed_size: int | None = None
@@ -312,7 +329,8 @@ class NaraEntryListResponse(PaginatedResponse):
 
 # -- Insight --
 
-class InsightBrief(BaseModel):
+
+class InsightBrief(_BaseModel):
     id: uuid.UUID
     insight_type: str
     title: str
@@ -327,18 +345,19 @@ class InsightDetail(InsightBrief):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class InsightListResponse(BaseModel):
+class InsightListResponse(_BaseModel):
     insights: list[InsightBrief]
     total: int
 
 
 # -- Ask (AI Agent) --
 
-class AskRequest(BaseModel):
-    question: str
+
+class AskRequest(_BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
 
 
-class AskChunk(BaseModel):
+class AskChunk(_BaseModel):
     type: str  # "token", "source", "done", "error"
     content: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
