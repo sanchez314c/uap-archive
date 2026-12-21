@@ -1,0 +1,12 @@
+{
+  "name": "tua-monitor",
+  "version": "1.0.0",
+  "description": "TUA Security Monitor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron": "^42.2.0"
+  }
+}

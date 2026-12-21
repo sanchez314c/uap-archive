@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src http://localhost:* https://localhost:*; img-src 'self' data:; font-src 'self';">
+<title>TUA Security Monitor</title>
+<style>
+  :root {
+    --bg: #0a0b0e;
+    --surface: rgba(255,255,255,0.03);
+    --surface-hover: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.06);
+    --border-bright: rgba(255,255,255,0.12);
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --text-muted: #475569;
+    --teal: #14b8a6;
+    --teal-dim: rgba(20,184,166,0.15);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.15);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.15);
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.15);
+    --purple: #8b5cf6;
+    --purple-dim: rgba(139,92,246,0.15);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  body.maximized {
+    border-radius: 0;
+    border: none;
+  }
+
+  /* Title bar */
+  .titlebar {
+    -webkit-app-region: drag;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    user-select: none;
+  }
+  .titlebar .dots {
+    display: flex; gap: 6px;
+    -webkit-app-region: no-drag;
+  }
+  .titlebar .dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    cursor: pointer; border: none;
+  }
+  .dot-close { background: #ef4444; }
+  .dot-min { background: #f59e0b; }
+  .dot-max { background: #22c55e; }
+  .dot-close:hover { background: #dc2626; }
+  .titlebar .title {
+    font-size: 12px; font-weight: 600;
+    color: var(--text-dim); letter-spacing: 0.5px;
+  }
+  .titlebar .status {
+    margin-left: auto; font-size: 11px;
+    display: flex; align-items: center; gap: 6px;
+    -webkit-app-region: no-drag;
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  .status-dot.online { background: var(--green); }
+  .status-dot.offline { background: var(--red); animation: none; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Threat alarm */
+  @keyframes alarm-flash {
+    0%, 100% { border-color: var(--border); }
+    50% { border-color: var(--red); }
+  }
+  body.alarm {
+    animation: alarm-flash 0.8s ease-in-out infinite;
+  }
+  .alarm-banner {
+    display: none;
+    background: rgba(239,68,68,0.15);
+    border-bottom: 1px solid rgba(239,68,68,0.3);
+    padding: 6px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--red);
+    letter-spacing: 0.5px;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .alarm-banner.active { display: flex; }
+  .alarm-banner .alarm-dismiss {
+    margin-left: auto;
+    background: none;
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red);
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 10px;
+  }
+  .alarm-banner .alarm-dismiss:hover { background: rgba(239,68,68,0.2); }
+
+  /* Kill switch + block button */
+  .kill-switch {
+    -webkit-app-region: no-drag;
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+  .kill-switch:hover { background: rgba(239,68,68,0.3); }
+  .block-btn {
+    -webkit-app-region: no-drag;
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red);
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+    margin-right: 8px;
+  }
+  .block-btn:hover { background: rgba(239,68,68,0.3); }
+  .block-btn.blocked {
+    background: rgba(239,68,68,0.3);
+    color: #fca5a5;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+    gap: 1px;
+    height: calc(100vh - 38px);
+    background: var(--border);
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--bg);
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim);
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .panel-header .count {
+    background: var(--surface-hover);
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-bright) transparent;
+  }
+
+  /* Request rows */
+  .req-row {
+    display: grid;
+    grid-template-columns: 70px 90px 38px 42px 1fr 60px;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    transition: background 0.15s;
+  }
+  .req-row:hover { background: var(--surface-hover); }
+  .req-row.flagged { background: var(--red-dim); border-left: 2px solid var(--red); }
+  .req-row .time { color: var(--text-muted); }
+  .req-row .ip { color: var(--teal); }
+  .req-row .method { font-weight: 600; }
+  .req-row .method.GET { color: var(--green); }
+  .req-row .method.POST { color: var(--amber); }
+  .req-row .method.HEAD { color: var(--purple); }
+  .req-row .path { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .req-row .status-code { text-align: right; font-weight: 600; }
+  .req-row .status-code.s2xx { color: var(--green); }
+  .req-row .status-code.s3xx { color: var(--teal); }
+  .req-row .status-code.s4xx { color: var(--amber); }
+  .req-row .status-code.s5xx { color: var(--red); }
+  .req-row .ms { text-align: right; color: var(--text-muted); }
+
+  /* Threat rows */
+  .threat-row {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background 0.15s;
+  }
+  .threat-row:hover { background: var(--surface-hover); }
+  .threat-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .threat-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .threat-badge.scanner { background: var(--red-dim); color: var(--red); }
+  .threat-badge.traversal { background: var(--amber-dim); color: var(--amber); }
+  .threat-badge.injection { background: var(--purple-dim); color: var(--purple); }
+  .threat-badge.ratelimit { background: var(--amber-dim); color: var(--amber); }
+  .threat-badge.unknown { background: var(--surface-hover); color: var(--text-dim); }
+  .threat-ip { color: var(--teal); font-family: monospace; font-size: 11px; }
+  .threat-time { color: var(--text-muted); font-size: 10px; margin-left: auto; }
+  .threat-detail {
+    font-size: 11px;
+    font-family: monospace;
+    color: var(--text-dim);
+    padding-left: 4px;
+  }
+
+  /* IP list */
+  .ip-row {
+    display: grid;
+    grid-template-columns: 1fr 60px 80px 60px;
+    gap: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-family: monospace;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .ip-row:hover { background: var(--surface-hover); }
+  .ip-row .ip { color: var(--teal); }
+  .ip-row .reqs { text-align: right; color: var(--text); font-weight: 600; }
+  .ip-row .country { color: var(--text-muted); text-align: center; }
+  .ip-row .conns { text-align: right; }
+  .ip-row .conns.high { color: var(--red); font-weight: 600; }
+
+  /* Chart bar */
+  .chart-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 14px;
+    height: 100%;
+  }
+  .bar {
+    flex: 1;
+    background: var(--teal-dim);
+    border-radius: 2px 2px 0 0;
+    min-height: 2px;
+    transition: height 0.3s;
+    position: relative;
+  }
+  .bar.has-threats {
+    background: linear-gradient(to top, var(--teal-dim), var(--red-dim));
+  }
+  .bar:hover { opacity: 0.8; }
+
+  /* Empty states */
+  .empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Scrollbar */
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+  /* Geo badge */
+  .geo {
+    font-size: 10px; color: var(--text-muted);
+    background: var(--surface);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  /* IP clickable */
+  .ip-clickable {
+    cursor: pointer;
+    text-decoration: none;
+    transition: text-decoration 0.15s;
+  }
+  .ip-clickable:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .coords-link {
+    cursor: pointer;
+    color: #4fc3f7;
+    transition: color 0.15s;
+  }
+  .coords-link:hover {
+    color: #81d4fa;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    width: 90vw;
+    max-width: 1100px;
+    height: 85vh;
+    background: var(--bg);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .modal-header .modal-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .modal-header .modal-ip {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--teal);
+    font-family: monospace;
+  }
+  .modal-header .threat-badge-lg {
+    margin-left: auto;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .threat-badge-lg.clean { background: var(--green-dim); color: var(--green); }
+  .threat-badge-lg.low { background: var(--teal-dim); color: var(--teal); }
+  .threat-badge-lg.medium { background: var(--amber-dim); color: var(--amber); }
+  .threat-badge-lg.high { background: var(--red-dim); color: var(--red); }
+  .threat-badge-lg.critical { background: var(--red-dim); color: var(--red); animation: pulse 1s infinite; }
+  .modal-close {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 12px;
+  }
+  .modal-close:hover { background: var(--surface-hover); color: var(--text); }
+
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-bright) transparent;
+  }
+
+  .intel-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .intel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .intel-card-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .intel-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+    font-size: 12px;
+  }
+  .intel-row .label { color: var(--text-dim); }
+  .intel-row .value { color: var(--text); font-family: monospace; font-size: 11px; }
+  .intel-row .value.yes { color: var(--red); }
+  .intel-row .value.no { color: var(--green); }
+
+  .threat-reasons {
+    margin-top: 8px;
+    padding: 8px;
+    background: var(--red-dim);
+    border-radius: 4px;
+  }
+  .threat-reasons li {
+    font-size: 11px;
+    color: var(--text);
+    margin-left: 12px;
+    margin-bottom: 2px;
+  }
+
+  /* Tabs */
+  .modal-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  .modal-tab {
+    padding: 8px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .modal-tab:hover { color: var(--text); }
+  .modal-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  .modal-tab-content {
+    display: none;
+  }
+  .modal-tab-content.active {
+    display: block;
+  }
+
+  /* Modal request rows */
+  .modal-req-row {
+    display: grid;
+    grid-template-columns: 140px 40px 45px 1fr 50px;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 11px;
+    font-family: monospace;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .modal-req-row .time { color: var(--text-muted); }
+  .modal-req-row .method { font-weight: 600; }
+  .modal-req-row .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Path bar chart */
+  .path-bar-row {
+    display: grid;
+    grid-template-columns: 1fr 60px 100px;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 11px;
+    font-family: monospace;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .path-bar-row .bar-fill {
+    height: 14px;
+    background: var(--teal-dim);
+    border-radius: 2px;
+  }
+
+  /* Hourly heatmap */
+  .heatmap {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 3px;
+    margin-top: 12px;
+  }
+  .heatmap-cell {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  /* Loading state */
+  .modal-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+  }
+  .modal-loading .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--teal);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .modal-loading .loading-text {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="dots">
+    <button class="dot dot-close" onclick="window.controls.close()"></button>
+    <button class="dot dot-min" onclick="window.controls.minimize()"></button>
+    <button class="dot dot-max" onclick="window.controls.maximize()"></button>
+  </div>
+  <span class="title">TUA SECURITY MONITOR</span>
+  <div class="status">
+    <span id="statusText">Connecting...</span>
+    <span class="status-dot" id="statusDot"></span>
+    <button class="kill-switch" onclick="killSwitch()" title="Take site offline immediately">KILL SWITCH</button>
+  </div>
+</div>
+<div class="alarm-banner" id="alarmBanner" onclick="dismissAlarm()">
+  <span>&#x26a0; THREAT ALERT:</span>
+  <span id="alarmText">-</span>
+  <button class="alarm-dismiss">DISMISS</button>
+</div>
+
+<div class="layout">
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card">
+      <span class="stat-value" id="totalReqs" style="color:var(--teal)">0</span>
+      <span class="stat-label">Requests / min</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="uniqueIPs" style="color:var(--green)">0</span>
+      <span class="stat-label">Unique IPs</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="threatCount" style="color:var(--red)">0</span>
+      <span class="stat-label">Threats Blocked</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="activeConns" style="color:var(--purple)">0</span>
+      <span class="stat-label">Active Connections</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="avgLatency" style="color:var(--amber)">0</span>
+      <span class="stat-label">Avg Latency (ms)</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="errorRate" style="color:var(--text-dim)">0%</span>
+      <span class="stat-label">Error Rate</span>
+    </div>
+  </div>
+  <!-- Live feed -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Live Request Feed</span>
+      <span class="count" id="feedCount">0</span>
+    </div>
+    <div class="panel-body" id="liveFeed"></div>
+  </div>
+
+  <!-- Threats -->
+  <div class="panel">
+    <div class="panel-header">
+      <span style="color:var(--red)">Threat Detection</span>
+      <span class="count" id="threatFeedCount">0</span>
+    </div>
+    <div class="panel-body" id="threatFeed">
+      <div class="empty">No threats detected</div>
+    </div>
+  </div>
+
+  <!-- Top IPs -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Top IPs</span>
+      <span class="count" id="ipCount">0</span>
+    </div>
+    <div class="panel-body" id="ipList"></div>
+  </div>
+
+  <!-- Request timeline chart -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Request Volume (60s window)</span>
+    </div>
+    <div class="panel-body">
+      <div class="chart-bar" id="volumeChart"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title">IP Intelligence Dossier</span>
+      <span class="modal-ip" id="modalIp">-</span>
+      <span class="threat-badge-lg" id="modalThreatBadge">-</span>
+      <button class="block-btn" id="modalBlockBtn" onclick="toggleBlockIp()">BLOCK IP</button>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="modal-loading">
+        <div class="spinner"></div>
+        <span class="loading-text">ENRICHING TARGET...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = (window.monitorConfig && window.monitorConfig.apiUrl) || 'http://localhost:47143/api/monitor';
+const KEY = (window.monitorConfig && window.monitorConfig.key) || '';
+const POLL_MS = 2000;
+
+let allRequests = [];
+let threats = [];
+let ipStats = {};
+let volumeBuckets = new Array(60).fill(0);
+let threatBuckets = new Array(60).fill(0);
+let lastSeenTs = '';
+let online = false;
+let alarmActive = false;
+let currentModalIp = '';
+let blockedIps = new Set();
+
+const LOCAL_IPS = new Set(['127.0.0.1', '::1', 'localhost']);
+function isLocalIp(ip) { return LOCAL_IPS.has(ip); }
+
+function qs(s) { return document.querySelector(s); }
+function fmt(n) { return n.toLocaleString(); }
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+function classifyThreat(flag) {
+  if (!flag) return null;
+  if (flag.startsWith('scanner_path:') || flag.startsWith('scanner_agent:')) return 'scanner';
+  if (flag === 'path_traversal') return 'traversal';
+  if (flag === 'injection_attempt') return 'injection';
+  if (flag === 'rate_limited') return 'ratelimit';
+  return 'unknown';
+}
+
+function threatLabel(flag) {
+  if (!flag) return '';
+  if (flag.startsWith('scanner_path:')) return 'SCANNER: ' + flag.split(':')[1];
+  if (flag.startsWith('scanner_agent:')) return 'TOOL: ' + flag.split(':')[1];
+  if (flag === 'path_traversal') return 'PATH TRAVERSAL';
+  if (flag === 'injection_attempt') return 'INJECTION';
+  if (flag === 'rate_limited') return 'RATE LIMITED';
+  return flag.toUpperCase();
+}
+
+function statusClass(code) {
+  if (code < 300) return 's2xx';
+  if (code < 400) return 's3xx';
+  if (code < 500) return 's4xx';
+  return 's5xx';
+}
+
+function renderFeed() {
+  const el = qs('#liveFeed');
+  const recent = allRequests.filter(r => !isLocalIp(r.ip)).slice(-200).reverse();
+  qs('#feedCount').textContent = recent.length;
+
+  let html = '';
+  for (const r of recent) {
+    const flagged = r.flag ? ' flagged' : '';
+    const time = r.ts ? r.ts.split('T')[1]?.substring(0, 8) || '' : '';
+    const sc = statusClass(r.status);
+    html += `<div class="req-row${flagged}">
+      <span class="time">${esc(time)}</span>
+      <span class="ip ip-clickable" onclick="openIpModal('${esc(r.ip)}')">${esc(r.ip)}</span>
+      <span class="method ${esc(r.method)}">${esc(r.method)}</span>
+      <span class="status-code ${sc}">${r.status}</span>
+      <span class="path" title="${esc(r.path)}">${esc(r.path)}</span>
+      <span class="ms">${r.ms > 0 ? r.ms.toFixed(0) + 'ms' : ''}</span>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderThreats() {
+  const el = qs('#threatFeed');
+  qs('#threatFeedCount').textContent = threats.length;
+
+  if (threats.length === 0) {
+    el.innerHTML = '<div class="empty">No threats detected</div>';
+    return;
+  }
+
+  let html = '';
+  for (const t of threats.slice().reverse().slice(0, 100)) {
+    const cat = classifyThreat(t.flag);
+    const time = t.ts ? t.ts.split('T')[1]?.substring(0, 8) || '' : '';
+    html += `<div class="threat-row">
+      <div class="threat-top">
+        <span class="threat-badge ${esc(cat)}">${esc(cat)}</span>
+        <span class="threat-ip">${esc(t.ip)}</span>
+        ${t.country ? `<span class="geo">${esc(t.country)}</span>` : ''}
+        <span class="threat-time">${esc(time)}</span>
+      </div>
+      <div class="threat-detail">${esc(t.method)} ${esc(t.path)} → ${t.status} | ${esc(threatLabel(t.flag))}</div>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderIPs() {
+  const el = qs('#ipList');
+  const sorted = Object.entries(ipStats)
+    .filter(([ip]) => !isLocalIp(ip))
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 50);
+  qs('#ipCount').textContent = sorted.length;
+
+  let html = '<div class="ip-row" style="font-weight:600;color:var(--text-dim);font-family:sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:0.5px">' +
+    '<span>IP Address</span><span style="text-align:right">Reqs</span><span style="text-align:center">Country</span><span style="text-align:right">Threats</span></div>';
+
+  for (const [ip, data] of sorted) {
+    const threatClass = data.threats > 0 ? ' high' : '';
+    html += `<div class="ip-row">
+      <span class="ip ip-clickable" onclick="openIpModal('${esc(ip)}')">${esc(ip)}</span>
+      <span class="reqs">${data.count}</span>
+      <span class="country">${esc(data.country || '-')}</span>
+      <span class="conns${threatClass}">${data.threats || 0}</span>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderChart() {
+  const el = qs('#volumeChart');
+  const max = Math.max(...volumeBuckets, 1);
+
+  let html = '';
+  for (let i = 0; i < 60; i++) {
+    const h = Math.max(2, (volumeBuckets[i] / max) * 100);
+    const hasThreat = threatBuckets[i] > 0 ? ' has-threats' : '';
+    html += `<div class="bar${hasThreat}" style="height:${h}%" title="${volumeBuckets[i]} reqs, ${threatBuckets[i]} threats"></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function updateStats() {
+  const now = Date.now();
+  const oneMinAgo = now - 60000;
+  const recentReqs = allRequests.filter(r => {
+    const t = new Date(r.ts).getTime();
+    return t > oneMinAgo;
+  });
+
+  qs('#totalReqs').textContent = fmt(recentReqs.length);
+  qs('#uniqueIPs').textContent = fmt(Object.keys(ipStats).length);
+  qs('#threatCount').textContent = fmt(threats.length);
+
+  if (recentReqs.length > 0) {
+    const avgMs = recentReqs.reduce((s, r) => s + (r.ms || 0), 0) / recentReqs.length;
+    qs('#avgLatency').textContent = avgMs.toFixed(0);
+    const errors = recentReqs.filter(r => r.status >= 400).length;
+    qs('#errorRate').textContent = ((errors / recentReqs.length) * 100).toFixed(0) + '%';
+  }
+}
+
+function processNewRequests(requests) {
+  for (const r of requests) {
+    if (r.ts <= lastSeenTs) continue;
+    allRequests.push(r);
+
+    // Track IPs
+    if (!ipStats[r.ip]) ipStats[r.ip] = { count: 0, threats: 0, country: '' };
+    ipStats[r.ip].count++;
+    if (r.country) ipStats[r.ip].country = r.country;
+    if (r.flag) {
+      ipStats[r.ip].threats++;
+      threats.push(r);
+      threatBuckets[59]++;
+      if (!isLocalIp(r.ip) && !alarmActive) triggerAlarm(r);
+    }
+
+    volumeBuckets[59]++;
+  }
+
+  if (requests.length > 0) {
+    lastSeenTs = requests[requests.length - 1].ts;
+  }
+
+  // Keep memory bounded
+  if (allRequests.length > 5000) allRequests = allRequests.slice(-3000);
+}
+
+function shiftBuckets() {
+  volumeBuckets.shift();
+  volumeBuckets.push(0);
+  threatBuckets.shift();
+  threatBuckets.push(0);
+}
+
+async function poll() {
+  try {
+    const resp = await fetch(`${API}/live?key=${KEY}&limit=200`);
+    if (!resp.ok) throw new Error(resp.status);
+
+    const data = await resp.json();
+    processNewRequests(data.requests || []);
+
+    // Also fetch connection stats
+    const connResp = await fetch(`${API}/connections?key=${KEY}`);
+    if (connResp.ok) {
+      const connData = await connResp.json();
+      qs('#activeConns').textContent = fmt(connData.active_ips || 0);
+      if (connData.sentinel_triggered && !alarmActive) {
+        alarmActive = true;
+        document.body.classList.add('alarm');
+        qs('#alarmText').textContent = 'SENTINEL AUTO-KILL TRIGGERED — site taken offline';
+        qs('#alarmBanner').classList.add('active');
+        qs('#statusText').textContent = 'SENTINEL KILLED';
+        qs('#statusText').style.color = 'var(--red)';
+      }
+    }
+
+    if (!online) {
+      online = true;
+      qs('#statusDot').className = 'status-dot online';
+      qs('#statusText').textContent = 'LIVE';
+      qs('#statusText').style.color = 'var(--green)';
+    }
+  } catch (e) {
+    if (online) {
+      online = false;
+      qs('#statusDot').className = 'status-dot offline';
+      qs('#statusText').textContent = 'OFFLINE';
+      qs('#statusText').style.color = 'var(--red)';
+    }
+  }
+
+  renderFeed();
+  renderThreats();
+  renderIPs();
+  renderChart();
+  updateStats();
+}
+
+// Shift volume buckets every second
+setInterval(shiftBuckets, 1000);
+
+// Poll API
+setInterval(poll, POLL_MS);
+poll();
+
+// Window maximize state
+if (window.controls && window.controls.onMaximizeChange) {
+  window.controls.onMaximizeChange((maximized) => {
+    document.body.classList.toggle('maximized', maximized);
+  });
+}
+
+// === IP INTEL MODAL ===
+
+function openMap(lat, lon) {
+  const url = `https://www.google.com/maps/@${lat},${lon},14z`;
+  if (window.shell && window.shell.openExternal) {
+    window.shell.openExternal(url);
+  } else {
+    window.open(url, '_blank');
+  }
+}
+
+function openIpModal(ip) {
+  currentModalIp = ip;
+  const overlay = qs('#modalOverlay');
+  qs('#modalIp').textContent = ip;
+  qs('#modalThreatBadge').textContent = '...';
+  qs('#modalThreatBadge').className = 'threat-badge-lg';
+  const blockBtn = qs('#modalBlockBtn');
+  if (blockedIps.has(ip)) {
+    blockBtn.textContent = 'UNBLOCK IP';
+    blockBtn.classList.add('blocked');
+  } else {
+    blockBtn.textContent = 'BLOCK IP';
+    blockBtn.classList.remove('blocked');
+  }
+  qs('#modalBody').innerHTML = '<div class="modal-loading"><div class="spinner"></div><span class="loading-text">ENRICHING TARGET...</span></div>';
+  overlay.classList.add('active');
+  fetchIpIntel(ip);
+}
+
+function closeModal(e) {
+  if (e && e.target !== qs('#modalOverlay')) return;
+  qs('#modalOverlay').classList.remove('active');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') qs('#modalOverlay').classList.remove('active');
+});
+
+async function fetchIpIntel(ip) {
+  try {
+    const resp = await fetch(`${API}/ip/${encodeURIComponent(ip)}?key=${KEY}`);
+    if (!resp.ok) throw new Error(resp.status);
+    const data = await resp.json();
+    renderIntelModal(data.intel, data.recent_requests);
+  } catch (e) {
+    qs('#modalBody').innerHTML = `<div class="modal-loading"><span class="loading-text" style="color:var(--red)">ENRICHMENT FAILED: ${esc(e.message)}</span></div>`;
+  }
+}
+
+function renderIntelModal(intel, requests) {
+  const level = intel.threat_level || 'clean';
+  const badge = qs('#modalThreatBadge');
+  badge.textContent = level.toUpperCase();
+  badge.className = `threat-badge-lg ${level}`;
+
+  let reasonsHtml = '';
+  if (intel.threat_reasons && intel.threat_reasons.length > 0) {
+    reasonsHtml = `<div class="threat-reasons"><ul>${intel.threat_reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+  }
+
+  const boolVal = (v) => v ? '<span class="value yes">YES</span>' : '<span class="value no">No</span>';
+
+  const intelGrid = `
+    <div class="intel-grid">
+      <div class="intel-card">
+        <div class="intel-card-title">Identity</div>
+        <div class="intel-row"><span class="label">ISP</span><span class="value">${esc(intel.isp || '-')}</span></div>
+        <div class="intel-row"><span class="label">Org</span><span class="value">${esc(intel.org || '-')}</span></div>
+        <div class="intel-row"><span class="label">ASN</span><span class="value">${esc(intel.as_number || '-')} ${esc(intel.as_name || '')}</span></div>
+        <div class="intel-row"><span class="label">rDNS</span><span class="value">${esc(intel.rdns || '-')}</span></div>
+        <div class="intel-row"><span class="label">First Seen</span><span class="value">${intel.first_seen ? intel.first_seen.split('T')[0] : '-'}</span></div>
+        <div class="intel-row"><span class="label">Last Seen</span><span class="value">${intel.last_seen ? intel.last_seen.split('T')[0] : '-'}</span></div>
+        <div class="intel-row"><span class="label">Total Requests</span><span class="value">${fmt(intel.total_requests || 0)}</span></div>
+      </div>
+      <div class="intel-card">
+        <div class="intel-card-title">Threat Assessment</div>
+        <div class="intel-row"><span class="label">Threat Level</span><span class="value" style="color:var(--${level === 'clean' ? 'green' : level === 'low' ? 'teal' : level === 'medium' ? 'amber' : 'red'})">${level.toUpperCase()}</span></div>
+        <div class="intel-row"><span class="label">AbuseIPDB</span><span class="value">${intel.abuse_confidence_score != null ? intel.abuse_confidence_score + '/100' : 'N/A'}</span></div>
+        <div class="intel-row"><span class="label">Abuse Reports</span><span class="value">${intel.abuse_total_reports != null ? intel.abuse_total_reports : 'N/A'}</span></div>
+        <div class="intel-row"><span class="label">Tor Exit</span>${boolVal(intel.is_tor)}</div>
+        <div class="intel-row"><span class="label">Proxy</span>${boolVal(intel.is_proxy)}</div>
+        <div class="intel-row"><span class="label">VPN</span>${boolVal(intel.is_vpn)}</div>
+        <div class="intel-row"><span class="label">Hosting/DC</span>${boolVal(intel.is_hosting)}</div>
+        <div class="intel-row"><span class="label">Bot</span>${boolVal(intel.is_bot)}</div>
+        ${reasonsHtml}
+      </div>
+      <div class="intel-card">
+        <div class="intel-card-title">Geolocation</div>
+        <div class="intel-row"><span class="label">City</span><span class="value">${esc(intel.city || '-')}</span></div>
+        <div class="intel-row"><span class="label">Region</span><span class="value">${esc(intel.region || '-')}</span></div>
+        <div class="intel-row"><span class="label">Country</span><span class="value">${esc(intel.country || '-')} ${esc(intel.country_code || '')}</span></div>
+        <div class="intel-row"><span class="label">Coords</span><span class="value">${intel.lat != null ? `<span class="coords-link" onclick="openMap(${intel.lat}, ${intel.lon})" title="Open in Google Maps">${intel.lat.toFixed(4)}, ${intel.lon.toFixed(4)} &#x1f5fa;</span>` : '-'}</span></div>
+        <div class="intel-row"><span class="label">Timezone</span><span class="value">${esc(intel.timezone || '-')}</span></div>
+        <div class="intel-row"><span class="label">Mobile</span>${boolVal(intel.is_mobile)}</div>
+      </div>
+      <div class="intel-card">
+        <div class="intel-card-title">Network / WHOIS</div>
+        <div class="intel-row"><span class="label">Netname</span><span class="value">${esc(intel.whois_netname || '-')}</span></div>
+        <div class="intel-row"><span class="label">CIDR</span><span class="value">${esc(intel.whois_range || '-')}</span></div>
+        <div class="intel-row"><span class="label">Country</span><span class="value">${esc(intel.whois_country || '-')}</span></div>
+        <div class="intel-row"><span class="label">Abuse Contact</span><span class="value">${esc(intel.whois_abuse_contact || '-')}</span></div>
+        <div class="intel-row"><span class="label">Description</span><span class="value">${esc((intel.whois_description || '-').substring(0, 60))}</span></div>
+        <div class="intel-row"><span class="label">Req/min</span><span class="value">${(intel.request_rate_per_min || 0).toFixed(1)}</span></div>
+      </div>
+    </div>
+  `;
+
+  const tabBar = `
+    <div class="modal-tabs">
+      <div class="modal-tab active" onclick="switchTab(this, 'tab-requests')">Requests</div>
+      <div class="modal-tab" onclick="switchTab(this, 'tab-paths')">Paths</div>
+      <div class="modal-tab" onclick="switchTab(this, 'tab-agents')">User Agents</div>
+      <div class="modal-tab" onclick="switchTab(this, 'tab-timeline')">Timeline</div>
+    </div>
+  `;
+
+  const requestsTab = renderRequestsTab(requests);
+  const pathsTab = renderPathsTab(intel.top_paths);
+  const agentsTab = renderAgentsTab(intel.user_agents);
+  const timelineTab = renderTimelineTab(intel.hourly_pattern);
+
+  qs('#modalBody').innerHTML = intelGrid + tabBar +
+    `<div class="modal-tab-content active" id="tab-requests">${requestsTab}</div>` +
+    `<div class="modal-tab-content" id="tab-paths">${pathsTab}</div>` +
+    `<div class="modal-tab-content" id="tab-agents">${agentsTab}</div>` +
+    `<div class="modal-tab-content" id="tab-timeline">${timelineTab}</div>`;
+}
+
+function switchTab(el, tabId) {
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.modal-tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
+function renderRequestsTab(requests) {
+  if (!requests || requests.length === 0) return '<div class="empty">No requests recorded</div>';
+  let html = '';
+  for (const r of requests.slice(0, 200)) {
+    const time = r.ts ? r.ts.replace('T', ' ').substring(0, 19) : '';
+    const sc = statusClass(r.status);
+    const flagged = r.flag ? ' flagged' : '';
+    html += `<div class="modal-req-row${flagged}">
+      <span class="time">${esc(time)}</span>
+      <span class="method ${esc(r.method)}">${esc(r.method)}</span>
+      <span class="status-code ${sc}">${r.status}</span>
+      <span class="path" title="${esc(r.path)}">${esc(r.path)}</span>
+      <span class="ms">${r.ms > 0 ? r.ms.toFixed(0) + 'ms' : ''}</span>
+    </div>`;
+  }
+  return html;
+}
+
+function renderPathsTab(paths) {
+  if (!paths || paths.length === 0) return '<div class="empty">No path data</div>';
+  const maxCount = paths[0].count || 1;
+  let html = '';
+  for (const p of paths) {
+    const pct = Math.max(2, (p.count / maxCount) * 100);
+    html += `<div class="path-bar-row">
+      <span class="path" title="${esc(p.path)}">${esc(p.path)}</span>
+      <span style="text-align:right;color:var(--text);font-size:11px;font-family:monospace">${p.count}</span>
+      <div style="width:100%"><div class="bar-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }
+  return html;
+}
+
+function renderAgentsTab(agents) {
+  if (!agents || agents.length === 0) return '<div class="empty">No user-agent data</div>';
+  let html = '';
+  for (const a of agents) {
+    html += `<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:11px;font-family:monospace">
+      <span style="color:var(--teal);font-weight:600;margin-right:8px">${a.count}x</span>
+      <span style="color:var(--text)">${esc((a.ua || '').substring(0, 120))}</span>
+    </div>`;
+  }
+  return html;
+}
+
+function renderTimelineTab(hourly) {
+  if (!hourly || hourly.length === 0) return '<div class="empty">No timeline data</div>';
+  const max = Math.max(...hourly, 1);
+  let html = '<div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">Request distribution by hour (UTC)</div><div class="heatmap">';
+  for (let h = 0; h < 24; h++) {
+    const intensity = hourly[h] / max;
+    const bg = intensity === 0
+      ? 'var(--surface)'
+      : `rgba(20,184,166,${0.1 + intensity * 0.8})`;
+    html += `<div class="heatmap-cell" style="background:${bg}" title="${h}:00 - ${hourly[h]} requests">${h}</div>`;
+  }
+  html += '</div>';
+  html += `<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">Total: ${hourly.reduce((a,b) => a+b, 0)} requests across ${hourly.filter(h => h > 0).length} active hours</div>`;
+  return html;
+}
+
+// === THREAT ALARM ===
+
+function triggerAlarm(r) {
+  alarmActive = true;
+  document.body.classList.add('alarm');
+  const banner = qs('#alarmBanner');
+  qs('#alarmText').textContent = `${r.ip} — ${threatLabel(r.flag)} — ${r.method} ${r.path}`;
+  banner.classList.add('active');
+}
+
+function dismissAlarm() {
+  alarmActive = false;
+  document.body.classList.remove('alarm');
+  qs('#alarmBanner').classList.remove('active');
+}
+
+// === IP BLOCKING ===
+
+async function toggleBlockIp() {
+  const ip = currentModalIp;
+  if (!ip) return;
+  const btn = qs('#modalBlockBtn');
+  btn.disabled = true;
+  try {
+    if (blockedIps.has(ip)) {
+      await fetch(`${API}/unblock?key=${KEY}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ip})
+      });
+      blockedIps.delete(ip);
+      btn.textContent = 'BLOCK IP';
+      btn.classList.remove('blocked');
+    } else {
+      await fetch(`${API}/block?key=${KEY}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ip, reason: 'Manual block from monitor'})
+      });
+      blockedIps.add(ip);
+      btn.textContent = 'UNBLOCK IP';
+      btn.classList.add('blocked');
+    }
+  } catch (e) {
+    console.error('Block/unblock failed:', e);
+  }
+  btn.disabled = false;
+}
+
+async function loadBlockedIps() {
+  try {
+    const resp = await fetch(`${API}/blocked?key=${KEY}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      blockedIps.clear();
+      for (const b of (data.blocked || [])) blockedIps.add(b.ip);
+    }
+  } catch (e) {}
+}
+
+// === KILL SWITCH ===
+
+async function killSwitch() {
+  if (!confirm('KILL SWITCH: This will take the public site OFFLINE immediately by stopping the Cloudflare tunnel. Continue?')) return;
+  try {
+    const resp = await fetch(`${API}/killswitch?key=${KEY}`, {method: 'POST'});
+    if (resp.ok) {
+      qs('#statusText').textContent = 'SITE KILLED';
+      qs('#statusText').style.color = 'var(--red)';
+      qs('#statusDot').className = 'status-dot offline';
+    }
+  } catch (e) {
+    console.error('Kill switch failed:', e);
+  }
+}
+
+// Load blocked IPs on start
+loadBlockedIps();
+</script>
+</body>
+</html>

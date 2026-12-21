@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Concept 4: Contained badge/shield with TUA -->
+
+  <!-- Rounded hexagon container -->
+  <path d="M60 8 L104 30 L104 74 L60 112 L16 74 L16 30 Z" stroke="#14b8a6" stroke-width="2" fill="none" opacity="0.25" stroke-linejoin="round"/>
+  <path d="M60 14 L99 34 L99 72 L60 106 L21 72 L21 34 Z" stroke="#14b8a6" stroke-width="1" fill="none" opacity="0.1" stroke-linejoin="round"/>
+
+  <!-- Center fill glow -->
+  <path d="M60 20 L94 38 L94 70 L60 100 L26 70 L26 38 Z" fill="url(#badge-glow)" opacity="0.05"/>
+  <defs>
+    <radialGradient id="badge-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+
+  <!-- TUA text centered -->
+  <!-- T -->
+  <rect x="28" y="48" width="20" height="3.5" rx="1" fill="#14b8a6"/>
+  <rect x="36.5" y="48" width="3.5" height="24" rx="1" fill="#14b8a6"/>
+
+  <!-- U -->
+  <rect x="52" y="48" width="3.5" height="17" fill="#14b8a6"/>
+  <rect x="66.5" y="48" width="3.5" height="17" fill="#14b8a6"/>
+  <path d="M52 65 C52 73 55.5 76 61 76 C66.5 76 70 73 70 65" stroke="#14b8a6" stroke-width="3.5" fill="none"/>
+
+  <!-- A -->
+  <path d="M74 72 L82.5 48 L91 72" stroke="#14b8a6" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="76.5" y1="64" x2="88.5" y2="64" stroke="#14b8a6" stroke-width="3" stroke-linecap="round"/>
+</svg>

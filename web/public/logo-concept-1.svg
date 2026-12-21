@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Concept 1: Geometric interlocking TUA with aperture ring -->
+  <!-- Outer aperture ring -->
+  <circle cx="60" cy="60" r="54" stroke="#14b8a6" stroke-width="2" opacity="0.3"/>
+  <circle cx="60" cy="60" r="50" stroke="#14b8a6" stroke-width="1" opacity="0.15"/>
+
+  <!-- Aperture blades (6) -->
+  <path d="M60 10 L65 18 L55 18 Z" fill="#14b8a6" opacity="0.2"/>
+  <path d="M103.3 35 L98 42 L96 32 Z" fill="#14b8a6" opacity="0.2"/>
+  <path d="M103.3 85 L96 88 L98 78 Z" fill="#14b8a6" opacity="0.2"/>
+  <path d="M60 110 L55 102 L65 102 Z" fill="#14b8a6" opacity="0.2"/>
+  <path d="M16.7 85 L24 78 L22 88 Z" fill="#14b8a6" opacity="0.2"/>
+  <path d="M16.7 35 L22 32 L24 42 Z" fill="#14b8a6" opacity="0.2"/>
+
+  <!-- T -->
+  <rect x="28" y="38" width="26" height="4" fill="#14b8a6"/>
+  <rect x="39" y="38" width="4" height="30" fill="#14b8a6"/>
+
+  <!-- U -->
+  <path d="M56 38 L56 60 C56 68 60 72 66 72 C72 72 76 68 76 60 L76 38" stroke="#14b8a6" stroke-width="4" fill="none" stroke-linecap="round"/>
+
+  <!-- A -->
+  <path d="M80 68 L90 38 L100 68" stroke="#14b8a6" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="83" y1="58" x2="97" y2="58" stroke="#14b8a6" stroke-width="3"/>
+</svg>

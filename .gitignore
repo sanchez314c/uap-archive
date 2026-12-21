@@ -50,3 +50,9 @@ data/logs/
 
 # Generated content pipeline output
 content_output/
+
+# Local archives, state, and secrets
+*.backup.*
+*.db-wal
+*.db-shm
+*.sqlite3-journal
